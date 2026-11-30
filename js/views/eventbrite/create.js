@@ -6,7 +6,7 @@
 
    The form as the team shaped it: in person / online, title, summary, about
    this course, a main image (the 10 backgrounds in assets/eventbrite/, or
-   your own), the standard ticket set (tick, places, the external price),
+   your own), tickets (any name; a kind - public, staff or direct link - sets the rest),
    and one card per date. Live checks block or warn. "Check what would be
    sent" is a dry run - every call built, nothing sent. Admins and the
    site's editors (the server checks). */
@@ -16,13 +16,22 @@ import { site, siteColour } from "../../core/site.js";
 import { openItem } from "../sheet.js";
 import { ask } from "../../core/dialog.js";
 
-const TICKETS = [
-  { id: "ext",  name: "Non-GSTT (External)",  meta: "Paid, public. Standard price £150", paid: true,  hidden: false, on: true,  price: 150, places: 18 },
-  { id: "int",  name: "GSTT Staff",           meta: "Free, access code only",           paid: false, hidden: true,  on: true,  places: 6 },
-  { id: "med",  name: "GSTT Staff - Medical", meta: "Free, access code only",           paid: false, hidden: true,  on: false, places: 2 },
-  { id: "nur",  name: "GSTT Staff - Nursing", meta: "Free, access code only",           paid: false, hidden: true,  on: false, places: 2 },
-  { id: "ahp",  name: "GSTT Staff - AHP",     meta: "Free, access code only",           paid: false, hidden: true,  on: false, places: 2 },
+// Ticket kinds. The name is free text; everything else follows the kind,
+// and the server decides it again (supabase/functions/api KINDS) - this is
+// only what the form shows (the user's call, 2026-11-30).
+const KINDS = {
+  public: { label: "Public, paid",          price: "paid" },
+  staff:  { label: "GSTT staff, code only", price: "free" },
+  link:   { label: "Direct link only",      price: "any" },
+};
+const TICKET_NAME_MAX = 50;
+const STANDARD_PRICE = 150;
+// The rows a new form starts with, and the names offered as you type.
+const START_TICKETS = [
+  { kind: "public", name: "Non-GSTT (External)", price: STANDARD_PRICE, places: 18 },
+  { kind: "staff",  name: "GSTT Staff", places: 6 },
 ];
+const SUGGESTED_NAMES = ["Non-GSTT (External)", "GSTT Staff", "GSTT Staff - Medical", "GSTT Staff - Nursing", "GSTT Staff - AHP"];
 const IMAGES = Array.from({ length: 10 }, (_, i) => ({ key: `bg${i + 1}`, thumb: `assets/eventbrite/${i + 1}.jpg`,
   full: `assets/eventbrite/full/${i + 1}.jpg`, name: `Background ${i + 1}` }));
 const SALES_CLOSE_DAYS = 1;
@@ -100,14 +109,10 @@ async function build(body, isCurrent, touched, finished){
     <section class="fsec">
       <h2>Tickets</h2>
       <div class="fblock"><span class="flabel">Ticket types</span>
-        <p class="fhelp">The standard set. Tick the ones this course needs and set prices and places.</p>
-        <div class="lcard" id="eb-tickets"><div class="trow head"><span></span><span>Ticket</span><span>Price (&pound;)</span><span>Places</span></div>
-          ${TICKETS.map(t => `<div class="trow" data-id="${t.id}">
-            <input type="checkbox" aria-label="Include ${esc(t.name)}" ${t.on ? "checked" : ""}>
-            <div><div class="tname">${esc(t.name)}</div><div class="tmeta">${esc(t.meta)}</div></div>
-            ${t.paid ? `<input class="ed price" type="number" aria-label="${esc(t.name)} price" min="0" step="0.01" value="${t.price}">` : `<span class="free">Free</span>`}
-            <input class="ed places" type="number" aria-label="${esc(t.name)} places" min="1" value="${t.places}"></div>`).join("")}
-        </div></div>
+        <p class="fhelp">Name each ticket as you like. Its kind decides who can see it, whether it's paid and what bookers are asked.</p>
+        <div class="lcard" id="eb-tickets"><div class="trow head"><span>Ticket</span><span>Kind</span><span>Price (&pound;)</span><span>Places</span><span></span></div></div>
+        <datalist id="eb-tnames">${SUGGESTED_NAMES.map(n => `<option value="${esc(n)}">`).join("")}</datalist>
+        <button type="button" class="sbtn" id="eb-addticket" style="align-self:flex-start;margin-top:10px">+ Add ticket</button></div>
       <div class="fblock" style="max-width:220px"><label class="flabel" for="eb-capacity">Course places</label>
         <input class="ed" type="number" id="eb-capacity" value="0" readonly tabindex="-1"></div>
     </section>
@@ -193,13 +198,30 @@ async function build(body, isCurrent, touched, finished){
     update();
   }
 
+  // ---- tickets ----
+  let tseq = 0;
+  function ticketRow(t){
+    const n = ++tseq, row = document.createElement("div");
+    row.className = "trow";
+    row.innerHTML = `<div class="tcell"><input class="ed tnamein" type="text" list="eb-tnames" maxlength="${TICKET_NAME_MAX}"
+          aria-label="Ticket ${n} name" placeholder="Ticket name" value="${esc(t.name || "")}"></div>
+      <select class="ed kind" aria-label="Ticket ${n} kind">${Object.entries(KINDS).map(([k, d]) =>
+        `<option value="${k}"${k === t.kind ? " selected" : ""}>${esc(d.label)}</option>`).join("")}</select>
+      <span class="pricecell"><input class="ed price" type="number" aria-label="Ticket ${n} price" placeholder="Price" min="0" step="0.01" value="${t.price ?? ""}"><span class="free">Free</span></span>
+      <input class="ed places" type="number" aria-label="Ticket ${n} places" placeholder="Places" min="1" value="${t.places ?? ""}">
+      <button type="button" class="ibtn danger" data-rmticket title="Remove ticket" aria-label="Remove ticket ${n}">&times;</button>`;
+    return row;
+  }
+  function addTicket(t){ $("#eb-tickets").append(ticketRow(t)); update(); }
   function readTickets(){
-    return [...body.querySelectorAll("#eb-tickets .trow[data-id]")].map(r => {
-      const t = TICKETS.find(x => x.id === r.dataset.id), on = r.querySelector("input[type=checkbox]").checked;
-      r.classList.toggle("off", !on);
-      r.querySelectorAll("input[type=number]").forEach(i => { i.disabled = !on; });
-      const price = r.querySelector(".price");
-      return { ...t, on, row: r, priceEl: price, price: price ? +price.value : 0, places: +r.querySelector(".places").value };
+    return [...body.querySelectorAll("#eb-tickets .trow:not(.head)")].map(r => {
+      const kind = r.querySelector(".kind").value, k = KINDS[kind], price = r.querySelector(".price");
+      // Staff tickets are always free: no price box, and nothing sent.
+      price.hidden = k.price === "free";
+      r.querySelector(".free").hidden = k.price !== "free";
+      const p = k.price === "free" ? 0 : +price.value;
+      return { kind, on: true, hidden: kind !== "public", name: r.querySelector(".tnamein").value.replace(/\s+/g, " ").trim(),
+        row: r, nameEl: r.querySelector(".tnamein"), priceEl: price, price: p, paid: p > 0, places: +r.querySelector(".places").value };
     });
   }
 
@@ -236,14 +258,19 @@ async function build(body, isCurrent, touched, finished){
       else if(loc === "venue" && A.venue === B.venue) add("block", `Dates ${A.i} and ${B.i} overlap in ${vname(A.venue)}.`, B.el(".sd"), B.el(".venue"));
     }
     const on = tk.filter(t => t.on);
-    if(!on.length) add("block", "Tick at least one ticket type.", $("#eb-tickets"));
+    if(!on.length) add("block", "Add at least one ticket.", $("#eb-addticket"));
     if(on.length && on.every(t => t.hidden)) add("warn", "Every ticket is hidden, so the public can't book.", $("#eb-tickets"));
-    for(const t of on){
-      if(t.paid && !(t.price > 0)) add("block", `${t.name} is a paid ticket with no price.`, t.priceEl);
-      if(!(t.places > 0)) add("block", `${t.name} has no places.`, t.row.querySelector(".places"));
-    }
-    const ext = on.find(t => t.id === "ext");
-    if(ext && ext.price > 0 && ext.price !== 150) add("warn", `Non-GSTT price is £${ext.price}, not the standard £150.`, ext.priceEl);
+    const seen = new Set();
+    on.forEach((t, i) => {
+      const label = t.name || `Ticket ${i + 1}`;
+      if(!t.name) add("block", `Ticket ${i + 1} needs a name.`, t.nameEl);
+      else if(seen.has(t.name.toLowerCase())) add("block", `Two tickets are called ${t.name}. Give each a different name.`, t.nameEl);
+      seen.add(t.name.toLowerCase());
+      if(KINDS[t.kind].price === "paid" && !(t.price > 0)) add("block", `${label} is a paid ticket with no price.`, t.priceEl);
+      if(KINDS[t.kind].price === "any" && (t.priceEl.value === "" || t.price < 0)) add("block", `Give ${label} a price, or £0 for free.`, t.priceEl);
+      if(!(t.places > 0)) add("block", `${label} has no places.`, t.row.querySelector(".places"));
+      if(t.kind === "public" && t.price > 0 && t.price !== STANDARD_PRICE) add("warn", `${label} costs £${t.price}, not the standard £${STANDARD_PRICE}.`, t.priceEl);
+    });
     return out;
   }
 
@@ -297,7 +324,7 @@ async function build(body, isCurrent, touched, finished){
     const loc = body.querySelector("input[name=loc]:checked").value;
     return {
       dry, loc, title: $("#eb-title").value.trim(), summary: $("#eb-summary").value.trim(), about: $("#eb-about").value,
-      tickets: readTickets().map(t => ({ id: t.id, on: t.on, price: t.price, places: t.places })),
+      tickets: readTickets().map(t => ({ kind: t.kind, name: t.name, price: t.price, places: t.places })),
       dates: readDates().map(d => ({ venue: d.venue, daily: d.days > 1 ? d.daily : "",
         start_utc: londonUTC(d.sd, d.st), end_utc: londonUTC(d.ed, d.et), sales_end_utc: londonUTC(addDaysISO(d.sd, -SALES_CLOSE_DAYS), d.st) })),
     };
@@ -356,6 +383,8 @@ async function build(body, isCurrent, touched, finished){
       (res.image.length ? `<div class="rcard"><h3>Image</h3><ul>${rows(res.image)}</ul></div>` : "") +
       res.courses.map(c => `<div class="rcard"><h3>Date ${c.date}${c.link ? ` &middot; <a href="${esc(c.link)}" target="_blank" rel="noopener noreferrer">Open draft in Eventbrite</a>` : ""}</h3>
         ${c.codes?.length ? `<p class="codes">Access codes: ${c.codes.map(x => `<b>${esc(x.ticket)}</b> ${esc(x.code)}`).join(" &middot; ")}</p>` : ""}
+        ${c.codes?.some(x => x.link) ? `<p class="codes">Direct links (they work once the course is published): ${c.codes.filter(x => x.link).map(x =>
+          `<b>${esc(x.ticket)}</b> <a href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">${esc(x.link)}</a>`).join(" &middot; ")}</p>` : ""}
         <ul>${rows(c.steps)}</ul></div>`).join("") +
       (made.length ? `<div class="line"><button type="button" class="sbtn danger" id="eb-del">Delete these ${made.length} draft${made.length === 1 ? "" : "s"}</button><span class="fstatus" id="eb-delstatus"></span></div>` : "");
     $("#eb-results").hidden = false;
@@ -372,6 +401,7 @@ async function build(body, isCurrent, touched, finished){
   // ---- wiring ----
   renderImages();
   $("#eb-dates").append(dateCard({ sd: first, st: "09:30", ed: first, et: "16:30", venue: venues[0]?.id || "" }));
+  START_TICKETS.forEach(t => $("#eb-tickets").append(ticketRow(t)));
   update();
   // A change clears the last status line ("Done", "Nothing was sent ...").
   // It also lets Create run again (a new course from the same form).
@@ -390,6 +420,11 @@ async function build(body, isCurrent, touched, finished){
   });
   $("#eb-dry").addEventListener("click", () => send(true));
   $("#eb-adddate").addEventListener("click", () => { touched(); addDate(); });
+  $("#eb-addticket").addEventListener("click", () => { touched(); addTicket({ kind: "staff", name: "", places: 2 });
+    body.querySelector("#eb-tickets .trow:last-child .tnamein").focus(); });
   $("#eb-upbtn").addEventListener("click", () => $("#eb-upload").click());
-  body.onclick = e => { if(e.target.closest("[data-rmdate]")){ e.target.closest(".dcard").remove(); update(); } };
+  body.onclick = e => {
+    if(e.target.closest("[data-rmdate]")){ e.target.closest(".dcard").remove(); update(); }
+    if(e.target.closest("[data-rmticket]")){ touched(); e.target.closest(".trow").remove(); update(); }
+  };
 }

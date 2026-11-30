@@ -121,8 +121,17 @@ async function ebEvents(req: Request, url: URL) {
       events.push({
         id: ev.id, name: ev.name?.text || "Untitled event", start: start.local || null, end: end.local || null,
         online: !!ev.online_event, venue: venue.name || address.localized_address_display || null, url: ev.url,
-        capacity: ev.capacity ?? (allocated || null), signedUp: classes.length ? sold : null,
+        capacity: ev.capacity ?? (allocated || null), signedUp: classes.length ? sold : null, links: [] as { ticket: string; url: string }[],
       });
+    }
+    // Direct links for link-only tickets the board made (eb_link_tickets).
+    if (events.length) {
+      const { data: rows } = await db.from("eb_link_tickets").select("event_id,name,code")
+        .eq("site", site.id).in("event_id", events.map((e) => String(e.id)));
+      for (const r of rows || []) {
+        const e = events.find((x) => String(x.id) === r.event_id), url = e && withDiscount(String(e.url || ""), r.code);
+        if (e && url) e.links.push({ ticket: r.name, url });
+      }
     }
     return json(200, { events });
   } catch (err) {
@@ -183,26 +192,41 @@ async function ebUploadSlot(req: Request, url: URL) {
     file_parameter_name: s.file_parameter_name || "file", upload_token: s.upload_token });
 }
 
-// The fixed course "template": every course gets these tickets, questions
-// and settings. The browser sends only which tickets, places and the
-// external price - names, paid/free and hidden come from here.
-const CATEGORY_ID = "107", FORMAT_ID = "9", MAX_PER_ORDER = 1;
-const TICKETS: Record<string, { name: string; paid: boolean; hidden: boolean }> = {
-  ext: { name: "Non-GSTT (External)", paid: true, hidden: false },
-  int: { name: "GSTT Staff", paid: false, hidden: true },
-  med: { name: "GSTT Staff - Medical", paid: false, hidden: true },
-  nur: { name: "GSTT Staff - Nursing", paid: false, hidden: true },
-  ahp: { name: "GSTT Staff - AHP", paid: false, hidden: true },
+// The fixed course "template": every course gets these settings, and each
+// ticket's behaviour comes from its KIND, decided here. The browser sends
+// each ticket's kind, name, places and price; the name is only a label -
+// whether it's paid, hidden, which code shows it and which questions it
+// asks all follow the kind (the user's call, 2026-11-30).
+//   public - paid, anyone can book
+//   staff  - free, hidden, shown by the site's staff access code
+//   link   - hidden, paid or free (price 0), shown by its own code: the
+//            course's direct link carries it (?discount=)
+const CATEGORY_ID = "107", FORMAT_ID = "9", MAX_PER_ORDER = 1, TICKET_NAME_MAX = 50;
+type Kind = "public" | "staff" | "link";
+const KINDS: Record<Kind, { hidden: boolean; paid: "yes" | "no" | "either" }> = {
+  public: { hidden: false, paid: "yes" },
+  staff: { hidden: true, paid: "no" },
+  link: { hidden: true, paid: "either" },
 };
-const QUESTIONS = [
-  { q: "Dietary requirements", type: "text", req: false, for: ["ext", "int", "med", "nur", "ahp"] },
-  { q: "Access requirements", type: "text", req: false, for: ["ext", "int", "med", "nur", "ahp"] },
-  { q: "Department or ward", type: "text", req: true, for: ["int", "med", "nur", "ahp"] },
-  { q: "How did you hear about this course?", type: "radio", req: false, for: ["ext"],
+const ALL_KINDS: Kind[] = ["public", "staff", "link"];
+const QUESTIONS: { q: string; type: string; req: boolean; for: Kind[]; choices?: string[] }[] = [
+  { q: "Dietary requirements", type: "text", req: false, for: ALL_KINDS },
+  { q: "Access requirements", type: "text", req: false, for: ALL_KINDS },
+  { q: "Department or ward", type: "text", req: true, for: ["staff"] },
+  { q: "How did you hear about this course?", type: "radio", req: false, for: ["public", "link"],
     choices: ["Colleague", "Email", "Social media", "Website", "Other"] },
 ];
-// Eventbrite's built-in questions: [canned type, label, tickets (all if absent)].
-const STANDARD: [string, string, string[]?][] = [["job_title", "Job title"], ["company", "Organisation", ["ext"]], ["cell_phone", "Mobile phone"]];
+// Eventbrite's built-in questions: [canned type, label, kinds (all if absent)].
+const STANDARD: [string, string, Kind[]?][] = [["job_title", "Job title"], ["company", "Organisation", ["public", "link"]], ["cell_phone", "Mobile phone"]];
+// Access codes nobody could guess: 12 characters, no look-alikes (as the staff code).
+const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+function newCode() {
+  const b = crypto.getRandomValues(new Uint32Array(12));   // 32 bits each, so % 31 is as good as even
+  return Array.from(b, (x) => CODE_CHARS[x % CODE_CHARS.length]).join("");
+}
+const withDiscount = (url: string, code: string) => {
+  try { const u = new URL(url); u.searchParams.set("discount", code); return u.toString(); } catch { return ""; }
+};
 
 async function ebCreate(req: Request, url: URL) {
   const who = await person(req);
@@ -219,18 +243,31 @@ async function ebCreate(req: Request, url: URL) {
   const venues = Array.isArray(site.eventbrite_venues) ? site.eventbrite_venues : [];
   const venueIds = new Set(venues.filter((v: any) => v && v.id).map((v: any) => String(v.id)));
   const dates: any[] = Array.isArray(p.dates) ? p.dates : [];
-  const tickets: { id: string; name: string; paid: boolean; hidden: boolean; places: number; price: number }[] = [];
-  for (const t of Array.isArray(p.tickets) ? p.tickets : []) {
-    const def = TICKETS[t?.id];
-    if (!def || !t.on) continue;
-    tickets.push({ id: t.id, ...def, places: Math.floor(Number(t.places) || 0), price: def.paid ? Number(t.price) || 0 : 0 });
-  }
+  // Everything but the label comes from the kind; an unknown kind is dropped.
+  const tickets: { id: string; kind: Kind; name: string; paid: boolean; hidden: boolean; places: number; price: number }[] = [];
   const bad: string[] = [];
+  for (const t of (Array.isArray(p.tickets) ? p.tickets : []).slice(0, 20)) {
+    const kind = t?.kind as Kind, def = KINDS[kind];
+    if (!def || !Object.hasOwn(KINDS, kind)) continue;
+    const name = String(t.name || "").replace(/\s+/g, " ").trim();
+    const price = def.paid === "no" ? 0 : Math.round((Number(t.price) || 0) * 100) / 100;
+    tickets.push({ id: "t" + (tickets.length + 1), kind, name, hidden: def.hidden, paid: price > 0, price,
+      places: Math.floor(Number(t.places) || 0) });
+  }
   if (!title || title.length > 75) bad.push("a title (up to 75 characters)");
   if (String(p.summary || "").length > 140) bad.push("a summary of up to 140 characters");
   if (!dates.length || dates.length > 20) bad.push("1 to 20 dates");
   if (!tickets.length) bad.push("at least one ticket");
-  tickets.forEach((t) => { if (t.places < 1 || t.places > 10000 || (t.paid && !(t.price > 0))) bad.push("places (and a price) for " + t.name); });
+  const names = new Set<string>();
+  tickets.forEach((t, i) => {
+    const label = t.name || "ticket " + (i + 1);
+    if (!t.name || t.name.length > TICKET_NAME_MAX) bad.push(`a name of up to ${TICKET_NAME_MAX} characters for ticket ${i + 1}`);
+    else if (names.has(t.name.toLowerCase())) bad.push("a different name for each ticket (" + t.name + " is used twice)");
+    names.add(t.name.toLowerCase());
+    if (t.places < 1 || t.places > 10000) bad.push("places for " + label);
+    if (KINDS[t.kind].paid === "yes" && !(t.price > 0)) bad.push("a price for " + label);
+    if (t.price < 0 || t.price > 10000) bad.push("a price from £0 to £10,000 for " + label);
+  });
   dates.forEach((d, i) => {
     if (!UTC.test(d.start_utc || "") || !UTC.test(d.end_utc || "") || !UTC.test(d.sales_end_utc || "") || d.end_utc <= d.start_utc)
       bad.push("a start and end for date " + (i + 1));
@@ -332,12 +369,12 @@ async function ebCreate(req: Request, url: URL) {
       const r = await call("POST", `/events/${eid}/ticket_classes/`, { ticket_class: body });
       if (r.ok) tc[t.id] = String(r.data.id);
       log("Ticket: " + t.name, mark(r.ok), r.ok ? (t.paid ? "£" + t.price : "Free") + ", " + t.places + " places" +
-        (t.hidden ? ", hidden" : "") + ", max " + MAX_PER_ORDER + " per order, sales close a day before" : r.data);
+        ({ public: "", staff: ", hidden, shown by the staff code", link: ", hidden, shown by its direct link" })[t.kind] + ", max " + MAX_PER_ORDER + " per order, sales close a day before" : r.data);
     }
 
     // One access code per site, the same on every course, revealing every
-    // hidden staff ticket.
-    const staff = tickets.filter((t) => t.hidden && tc[t.id]);
+    // staff ticket (not link tickets - each of those has its own, below).
+    const staff = tickets.filter((t) => t.kind === "staff" && tc[t.id]);
     if (staff.length && !site.staffCode) log("Staff access code", "fail", "This site has no staff code - a superuser can set one in Supabase Studio (site_secrets)");
     else if (staff.length) {
       const r = await call("POST", `/organizations/${org}/discounts/`,
@@ -347,26 +384,46 @@ async function ebCreate(req: Request, url: URL) {
       if (r.ok && !dry) codes.push({ ticket: "GSTT staff", code: site.staffCode });
     }
 
+    // Each link-only ticket: its own new code, and the direct link that
+    // carries it. Recorded so the Tickets pop-up can show the link again
+    // and the public course list leaves the ticket out.
+    const eventUrl = String(made.data.url || "") || "https://www.eventbrite.co.uk/e/" + eid;
+    for (const t of tickets.filter((t) => t.kind === "link" && tc[t.id])) {
+      const code = newCode();
+      const r = await call("POST", `/organizations/${org}/discounts/`,
+        { discount: { type: "access", code, event_id: eid, ticket_class_ids: [tc[t.id]], quantity_available: t.places } });
+      const link = dry ? "" : withDiscount(eventUrl, code);
+      if (r.ok && !dry) {
+        const { error } = await db.from("eb_link_tickets").insert({ site: site.id, event_id: eid, ticket_class_id: tc[t.id], name: t.name, code });
+        if (error) console.error("Recording a link ticket failed", error.message, eid);
+        codes.push({ ticket: t.name, code, link });
+      }
+      log("Direct link: " + t.name, mark(r.ok), r.ok
+        ? (dry ? "A new access code just for this ticket, and a link that carries it" : link) : r.data);
+    }
+
     const s = await call("POST", `/events/${eid}/ticket_buyer_settings/`, { ticket_buyer_settings: { survey_respondent: "attendee" } });
     log("Collect details for each attendee", mark(s.ok), s.ok ? "" : s.data);
 
+    // Questions go to tickets by kind (only tickets Eventbrite made).
+    const ofKinds = (kinds: Kind[]) => tickets.filter((t) => kinds.includes(t.kind) && tc[t.id]);
     for (const q of QUESTIONS) {
-      const ids = q.for.filter((k) => tc[k]).map((k) => tc[k]);
-      if (!ids.length) continue;
+      const these = ofKinds(q.for);
+      if (!these.length) continue;
       const body: any = { question: { question: { html: esc(q.q) }, type: q.type, required: q.req, respondent: "attendee",
-        ticket_classes: ids.map((i) => ({ id: i })) } };
+        ticket_classes: these.map((t) => ({ id: tc[t.id] })) } };
       if (q.choices) body.question.choices = q.choices.map((c) => ({ answer: { html: c } }));
       const r = await call("POST", `/events/${eid}/questions/`, body);
-      log("Question: " + q.q, mark(r.ok), r.ok ? "Asked for " + tickets.filter((t) => q.for.includes(t.id)).map((t) => t.name).join(", ") : r.data);
+      log("Question: " + q.q, mark(r.ok), r.ok ? "Asked for " + these.map((t) => t.name).join(", ") : r.data);
     }
-    for (const [canned, label, forTickets] of STANDARD) {
-      const only = forTickets ? forTickets.filter((k) => tc[k]) : null;
-      if (only && !only.length) continue;                     // none of its tickets on this course
+    for (const [canned, label, kinds] of STANDARD) {
+      const these = kinds ? ofKinds(kinds) : null;
+      if (these && !these.length) continue;                   // none of its kinds on this course
       const q: any = { question: { html: label }, type: "text", respondent: "attendee", required: false, canned_type: canned };
-      if (only) q.ticket_classes = only.map((k) => ({ id: tc[k] }));
+      if (these) q.ticket_classes = these.map((t) => ({ id: tc[t.id] }));
       const r = await call("POST", `/events/${eid}/canned_questions/`, { question: q });
       log("Standard question: " + label, mark(r.ok), r.ok
-        ? (only ? "Asked for " + tickets.filter((t) => only.includes(t.id)).map((t) => t.name).join(", ") : "Asked of each attendee")
+        ? (these ? "Asked for " + these.map((t) => t.name).join(", ") : "Asked of each attendee")
         : r.data);
     }
     log("Refund policy (7 days)", "manual", "No API for this - set it by hand in Eventbrite");
@@ -388,7 +445,10 @@ async function ebDelete(req: Request, url: URL) {
     if (!rec) { out.push({ id: eid, ok: false, detail: "Not made by the board here, so not deleted" }); continue; }
     const res = await fetch(`${EB}/events/${eid}/`, { method: "DELETE", headers: { Authorization: "Bearer " + site.token },
                                                       signal: AbortSignal.timeout(30_000) });
-    if (res.ok) await db.from("eb_created").delete().eq("id", rec.id);
+    if (res.ok) {
+      await db.from("eb_created").delete().eq("id", rec.id);
+      await db.from("eb_link_tickets").delete().eq("site", site.id).eq("event_id", eid);
+    }
     out.push({ id: eid, ok: res.ok, detail: res.ok ? "" : "HTTP " + res.status });
   }
   return json(200, { deleted: out });
@@ -624,20 +684,23 @@ const COURSES_TTL = 300_000;
 // The Book link, with the site's staff access code added (?discount=) when the
 // course has hidden free tickets, so staff land on Eventbrite with the free
 // GSTT ticket already showing. The code reaches anyone holding a valid link.
-function staffLink(ev: any, code: string) {
+// Link-only tickets (eb_link_tickets) are hidden and may be free too, but
+// the staff code doesn't show them, so they never count as staff tickets.
+const isStaffTicket = (t: any, linkOnly: Set<string>) => t.hidden && t.free && !linkOnly.has(String(t.id));
+function staffLink(ev: any, code: string, linkOnly: Set<string>) {
   const url = String(ev.url || "");
-  const staff = (ev.ticket_classes || []).some((t: any) => t.hidden && t.free);
+  const staff = (ev.ticket_classes || []).some((t: any) => isStaffTicket(t, linkOnly));
   if (!url || !code || !staff) return url;
-  try { const u = new URL(url); u.searchParams.set("discount", code); return u.toString(); } catch { return url; }
+  return withDiscount(url, code) || url;
 }
 
 // The course's ticket types, as the booker will see them: the public ones,
 // plus hidden free staff ones when the Book link carries the code to show
 // them. Name, price (0 = free), places left and whether it can be booked.
 const TICKET_STATUS: Record<string, string> = { AVAILABLE: "open", SOLD_OUT: "full", NOT_YET_ON_SALE: "soon", SALES_ENDED: "ended" };
-function ticketTypes(ev: any, code: string) {
+function ticketTypes(ev: any, code: string, linkOnly: Set<string>) {
   return (ev.ticket_classes || [])
-    .filter((t: any) => !t.hidden || (t.free && code))
+    .filter((t: any) => !t.hidden || (code && isStaffTicket(t, linkOnly)))
     .map((t: any) => {
       const total = Number(t.quantity_total), sold = Number(t.quantity_sold);
       return {
@@ -672,13 +735,15 @@ async function publicCourses(req: Request) {
       events.push(...(d.events || []));
       if (!d.pagination?.has_more_items) break;
     }
+    const { data: linkRows } = await db.from("eb_link_tickets").select("ticket_class_id").eq("site", site.id);
+    const linkOnly = new Set((linkRows || []).map((r) => String(r.ticket_class_id)));
     const courses = events.map((x) => {
       const ta = x.ticket_availability || {}, lo = ta.minimum_ticket_price || {}, hi = ta.maximum_ticket_price || {};
       return {
         name: x.name?.text || "", summary: x.summary || "", start: x.start?.local || "", end: x.end?.local || "",
-        online: !!x.online_event, venue: x.venue?.name || "", url: staffLink(x, site.staffCode), image: x.logo?.url || "",
+        online: !!x.online_event, venue: x.venue?.name || "", url: staffLink(x, site.staffCode, linkOnly), image: x.logo?.url || "",
         sold_out: !!ta.is_sold_out, price_min: Number(lo.major_value || 0), price_max: Number(hi.major_value || 0),
-        tickets: ticketTypes(x, site.staffCode),
+        tickets: ticketTypes(x, site.staffCode, linkOnly),
       };
     });
     const data = { updated: new Date().toISOString(), courses };

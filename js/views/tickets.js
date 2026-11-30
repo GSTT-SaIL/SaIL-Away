@@ -143,6 +143,10 @@ function openEvent(id){
       <span class="tkfillpct">${pct}%</span>`}</span>`]);
   }
 
+  // Link-only tickets the board made: each one's direct link, to share.
+  if(ev.links?.length) details.push(["Direct links", ev.links.filter(l => /^https:\/\//.test(l.url)).map(l =>
+    `<div><b>${esc(l.ticket)}</b><br><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" style="overflow-wrap:anywhere">${esc(l.url)}</a></div>`).join("")]);
+
   openItem({
     pill: ev.signedUp==null ? { text:"Eventbrite", bg:"var(--group)", fg:"var(--fg-2)" }
       : { text: tkCount(ev)+" signed up", bg:`hsl(${h??0} 72% 88%)`, fg: h==null ? "var(--fg-2)" : `hsl(${h} 85% 23%)` },

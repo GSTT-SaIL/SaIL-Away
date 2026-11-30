@@ -31,13 +31,11 @@
 
 /* Tickets: a white card, firm border. */
 #backdrop .ebf .lcard{border:1px solid var(--line-strong);border-radius:var(--r-l);background:var(--bg)}
-#backdrop .ebf .trow{display:grid;grid-template-columns:28px minmax(0,1fr) 110px 90px;gap:12px;align-items:center;padding:10px 14px;border-top:1px solid var(--line)}
+#backdrop .ebf .trow{display:grid;grid-template-columns:minmax(0,1fr) 190px 100px 80px 28px;gap:12px;align-items:center;padding:10px 14px;border-top:1px solid var(--line)}
 #backdrop .ebf .trow:first-child{border-top:0}
 #backdrop .ebf .trow.head{font-size:var(--t-s);color:var(--fg-2);font-weight:500;background:var(--group);border-radius:var(--r-l) var(--r-l) 0 0;padding-block:8px}
-#backdrop .ebf .trow input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);margin:0}
-#backdrop .ebf .tname{font-weight:500}
-#backdrop .ebf .tmeta{font-size:var(--t-s);color:var(--fg-2)}
-#backdrop .ebf .trow.off .tname,#backdrop .ebf .trow.off .tmeta{color:var(--fg-3)}
+#backdrop .ebf .trow .ed{width:100%;box-sizing:border-box}
+#backdrop .ebf .trow .free{display:block}
 #backdrop .ebf .free{color:var(--fg-2);padding-left:2px}
 
 /* Date cards: white, firm border, a grey header band. */
@@ -93,4 +91,9 @@
 #backdrop .ebf .rs.fail{background:var(--danger-bg);color:var(--danger)}
 #backdrop .ebf .rs.plan{background:color-mix(in srgb,var(--accent) 12%,var(--bg));color:var(--accent)}
 #backdrop .ebf .rs.manual,#backdrop .ebf .rs.skip{background:var(--group);color:var(--fg-2)}
-@media (max-width:560px){ #backdrop .ebf .trow{grid-template-columns:24px minmax(0,1fr) 84px 70px;gap:8px;padding-inline:10px} }
+@media (max-width:560px){
+  /* Name and kind on their own lines, then price, places and remove. */
+  #backdrop .ebf .trow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 28px;gap:8px;padding-inline:10px}
+  #backdrop .ebf .trow .tcell,#backdrop .ebf .trow .kind{grid-column:1 / -1}
+  #backdrop .ebf .trow.head{display:none}
+}
