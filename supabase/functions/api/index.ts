@@ -631,6 +631,23 @@ function staffLink(ev: any, code: string) {
   try { const u = new URL(url); u.searchParams.set("discount", code); return u.toString(); } catch { return url; }
 }
 
+// The course's ticket types, as the booker will see them: the public ones,
+// plus hidden free staff ones when the Book link carries the code to show
+// them. Name, price (0 = free), places left and whether it can be booked.
+const TICKET_STATUS: Record<string, string> = { AVAILABLE: "open", SOLD_OUT: "full", NOT_YET_ON_SALE: "soon", SALES_ENDED: "ended" };
+function ticketTypes(ev: any, code: string) {
+  return (ev.ticket_classes || [])
+    .filter((t: any) => !t.hidden || (t.free && code))
+    .map((t: any) => {
+      const total = Number(t.quantity_total), sold = Number(t.quantity_sold);
+      return {
+        name: String(t.name || ""), price: t.free || t.donation ? 0 : Number(t.cost?.major_value || 0),
+        left: Number.isFinite(total) && Number.isFinite(sold) ? Math.max(0, total - sold) : null,
+        status: TICKET_STATUS[t.on_sale_status] || "closed",
+      };
+    });
+}
+
 async function publicCourses(req: Request) {
   const token = String(req.headers.get("X-Link") || "");
   let ok = false;
@@ -661,6 +678,7 @@ async function publicCourses(req: Request) {
         name: x.name?.text || "", summary: x.summary || "", start: x.start?.local || "", end: x.end?.local || "",
         online: !!x.online_event, venue: x.venue?.name || "", url: staffLink(x, site.staffCode), image: x.logo?.url || "",
         sold_out: !!ta.is_sold_out, price_min: Number(lo.major_value || 0), price_max: Number(hi.major_value || 0),
+        tickets: ticketTypes(x, site.staffCode),
       };
     });
     const data = { updated: new Date().toISOString(), courses };

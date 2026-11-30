@@ -36,6 +36,8 @@ body {
 .wrap { max-width: 860px; margin: 0 auto; padding: 28px 16px 60px; }
 h1 { font-size: var(--t-display); font-weight: 700; letter-spacing: -.02em; margin: 0 0 6px; }
 .intro { color: var(--fg-2); margin: 0 0 18px; }
+.heads { background: var(--warn-bg); color: var(--warn); border-radius: var(--r-l); padding: 10px 14px; font-size: var(--t-m); margin: 0 0 16px; }
+.heads strong { font-weight: 600; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .tools { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
@@ -58,10 +60,29 @@ h1 { font-size: var(--t-display); font-weight: 700; letter-spacing: -.02em; marg
 .pic.brand img { position: static; width: 96px; height: 96px; object-fit: contain; }
 .body { padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .when { font-size: var(--t-m); font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
-.card h3 { font-size: var(--t-l); font-weight: 600; margin: 0; line-height: 1.3; }
-.sum { font-size: var(--t-m); color: var(--fg-2); margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.foot { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; margin-top: 6px; }
-.meta { font-size: var(--t-s); color: var(--fg-2); display: flex; gap: 4px 14px; flex-wrap: wrap; align-items: center; flex: 1; min-width: 0; }
+/* Every folded card is the same height: a one-line title, a summary that always takes two
+   lines' room, and an info line that never wraps (a long title or venue ends in "..."). */
+.card h3 { font-size: var(--t-l); font-weight: 600; margin: 0; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sum { font-size: var(--t-m); line-height: 1.45; color: var(--fg-2); margin: 0; height: 2.9em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* Ticket types: folded away behind "N tickets" in the info line; open, one quiet row each -
+   name, price, then places left or why it can't be booked. */
+.tixbtn { font: inherit; font-size: var(--t-s); color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 4px; }
+.tixbtn:hover { text-decoration: underline; }
+.tixbtn::after { content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg) translate(-2px, -1px); }
+.tixbtn[aria-expanded="true"]::after { transform: rotate(-135deg) translate(-1px, -2px); }
+.tix { list-style: none; margin: 8px 0 0; padding: 0; }
+.tix[hidden] { display: none; }
+.tix li { display: flex; align-items: baseline; gap: 4px 12px; padding: 3px 0; font-size: var(--t-s); color: var(--fg-2); }
+.tix .tn { flex: 1; min-width: 0; color: var(--fg); }
+.tix .tp, .tix .tl { font-variant-numeric: tabular-nums; }
+.tix .tl { min-width: 96px; text-align: right; }
+.tix .off .tn { color: var(--fg-3); }
+.tix .tl.full { color: var(--danger); }
+.foot { display: flex; align-items: center; gap: 14px; margin-top: 6px; }
+.meta { font-size: var(--t-s); color: var(--fg-2); display: flex; gap: 14px; align-items: center; flex: 1; min-width: 0; white-space: nowrap; }
+.meta .venue { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.meta > :not(.venue) { flex: none; }
 .badge { font-size: var(--t-xs); font-weight: 600; padding: 2px 8px; border-radius: var(--r-pill); }
 .badge.full { background: var(--danger-bg); color: var(--danger); }
 .book { display: inline-flex; align-items: center; height: 32px; padding: 0 16px; border-radius: var(--r-pill); background: var(--accent);
@@ -82,6 +103,7 @@ h1 { font-size: var(--t-display); font-weight: 700; letter-spacing: -.02em; marg
 <div class="wrap">
   <h1>Upcoming courses</h1>
   <p class="intro">Simulation and Interactive Learning (SaIL) courses for GSTT staff. Choose a course to book on Eventbrite.</p>
+  <p class="heads"><strong>Free GSTT staff tickets only show if you open the course from this page.</strong> Use the Book button here - if you find the course on Eventbrite another way, you'll only see the paid tickets.</p>
 
   <div class="tools">
     <input id="q" type="search" placeholder="Search courses" aria-label="Search courses">
@@ -121,20 +143,39 @@ function price(c) {
 }
 const place = c => c.online ? "Online" : (c.venue || "Venue to be confirmed");
 
+// The ticket types, folded away: a "N tickets" toggle for the info line, and
+// the list it opens (one row each: places left while on sale, otherwise why not).
+const tixToggle = (c, i) => (c.tickets || []).length
+  ? `<button type="button" class="tixbtn" aria-expanded="false" aria-controls="tix${i}">${c.tickets.length} ticket${c.tickets.length === 1 ? "" : "s"}</button>` : "";
+function tixList(c, i) {
+  const list = c.tickets || [];
+  if (!list.length) return "";
+  const rows = list.map(t => {
+    const state = t.status === "full" ? `<span class="tl full">Full</span>`
+      : t.status === "soon" ? `<span class="tl">Not on sale yet</span>`
+      : t.status === "ended" ? `<span class="tl">Booking closed</span>`
+      : t.status !== "open" ? `<span class="tl">Not available</span>`
+      : `<span class="tl">${t.left == null ? "" : `${t.left} place${t.left === 1 ? "" : "s"} left`}</span>`;
+    return `<li${t.status !== "open" ? ` class="off"` : ""}><span class="tn">${esc(t.name)}</span><span class="tp">${t.price ? money(t.price) : "Free"}</span>${state}</li>`;
+  }).join("");
+  return `<ul class="tix" id="tix${i}" aria-label="Ticket types" hidden>${rows}</ul>`;
+}
+
 let courses = [];
 
-function card(c) {
+function card(c, i) {
   const img = `<img src="${esc(c.image || "sail-diamond-white.png")}" alt="" loading="lazy">`;
   return `<article class="card">
     <div class="pic${c.image ? "" : " brand"}">${img}</div>
     <div class="body">
       <div class="when">${esc(when(c))}</div>
-      <h3>${esc(c.name)}</h3>
-      ${c.summary ? `<p class="sum">${esc(c.summary)}</p>` : ""}
+      <h3 title="${esc(c.name)}">${esc(c.name)}</h3>
+      <p class="sum">${esc(c.summary)}</p>
       <div class="foot">
-        <div class="meta"><span>${esc(place(c))}</span><span>${esc(price(c))}</span>${c.sold_out ? `<span class="badge full">Full</span>` : ""}</div>
+        <div class="meta"><span class="venue" title="${esc(place(c))}">${esc(place(c))}</span><span>${esc(price(c))}</span>${tixToggle(c, i)}${c.sold_out ? `<span class="badge full">Full</span>` : ""}</div>
         <a class="book${c.sold_out ? " quiet" : ""}" href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">${c.sold_out ? "View" : "Book"}<span class="sr"> ${esc(c.name)} (opens Eventbrite)</span></a>
       </div>
+      ${tixList(c, i)}
     </div>
   </article>`;
 }
@@ -148,7 +189,7 @@ function render() {
   for (const c of shown) {
     const m = month(at(c.start));
     if (m !== cur) { if (cur) html += "</div>"; html += `<h2 class="month">${m}</h2><div class="list">`; cur = m; }
-    html += card(c);
+    html += card(c, courses.indexOf(c));
   }
   $("out").innerHTML = html + "</div>";
 }
@@ -163,6 +204,12 @@ fetch(API, { headers: { "X-Link": LINK, apikey: window.SUPABASE_KEY }, referrerP
   })
   .catch(e => { $("count").textContent = ""; $("out").innerHTML = `<p class="note err">${esc(e.message)}</p>`; });
 $("q").addEventListener("input", render);
+$("out").addEventListener("click", e => {
+  const b = e.target.closest(".tixbtn"); if (!b) return;
+  const open = b.getAttribute("aria-expanded") !== "true";
+  b.setAttribute("aria-expanded", open);
+  $(b.getAttribute("aria-controls")).hidden = !open;
+});
 </script>
 </body>
 </html>
