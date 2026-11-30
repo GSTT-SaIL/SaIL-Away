@@ -1,0 +1,30 @@
+/* "Certificates" pop-up on Tickets (js/views/eventbrite/certificates.js):
+   a tool row and a list in a card (name, course, date, Generate button). Fields and
+   buttons are the board's own (.ed, .sbtn - base.css); this file lays them out. */
+#backdrop .certs{display:flex;flex-direction:column;gap:10px;font-size:var(--t-base);min-height:100%}
+#backdrop .certs .ctools{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+#backdrop .certs .cq{flex:1 1 220px;min-width:0}
+#backdrop .certs .ccourse{flex:0 1 320px;min-width:0}
+#backdrop .certs .cchk{display:flex;gap:8px;align-items:center;font-size:var(--t-m);color:var(--fg-2);white-space:nowrap}
+#backdrop .certs input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:var(--accent);cursor:pointer}
+#backdrop .certs .ccount{margin:0;font-size:var(--t-m);color:var(--fg-2)}
+#backdrop .certs .cerr{margin:0;background:var(--warn-bg);color:var(--warn);border-radius:var(--r-l);padding:12px 14px;font-size:var(--t-m)}
+#backdrop .certs .cnone{margin:0;color:var(--fg-2)}
+
+#backdrop .certs .clist{border:1px solid var(--line-strong);border-radius:var(--r-l);background:var(--bg);box-shadow:var(--shadow-card);overflow:hidden}
+#backdrop .certs .crow{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,2fr) 110px 132px;gap:12px;align-items:center;
+  padding:8px 14px;border-top:1px solid var(--line)}
+#backdrop .certs .crow:first-child{border-top:0}
+#backdrop .certs .crow.head{background:var(--group);font-size:var(--t-s);font-weight:500;color:var(--fg-2);padding-block:8px}
+#backdrop .certs .cname{font-weight:500;overflow-wrap:anywhere}
+#backdrop .certs .cticket{display:block;font-size:var(--t-s);color:var(--fg-3);font-weight:400}
+#backdrop .certs .ccourse-name{overflow-wrap:anywhere}
+#backdrop .certs .cdate{color:var(--fg-2);font-variant-numeric:tabular-nums}
+#backdrop .certs .cg.done{background:color-mix(in srgb,var(--ok) 12%,var(--bg));border-color:transparent;color:var(--ok)}
+
+@media (max-width:700px){
+  #backdrop .certs .crow{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name cert" "course course" "date date";row-gap:2px}
+  #backdrop .certs .crow.head{display:none}
+  #backdrop .certs .cname{grid-area:name} #backdrop .certs .ccourse-name{grid-area:course;font-size:var(--t-m)}
+  #backdrop .certs .cdate{grid-area:date;font-size:var(--t-s)} #backdrop .certs .ccert{grid-area:cert}
+}

@@ -16,6 +16,7 @@ import { openItem } from "./sheet.js";
 import { makeStrip } from "../core/strip.js";
 import { siteId, canEdit } from "../core/site.js";
 import { openCreateEvent } from "./eventbrite/create.js";
+import { openCertificates } from "./eventbrite/certificates.js";
 
 const $ = id => document.getElementById(id);
 
@@ -260,9 +261,10 @@ export default {
     });
     $("tk-refresh").addEventListener("click", ()=>load(true));
     $("tk-create").addEventListener("click", openCreateEvent);
+    $("tk-certs").addEventListener("click", openCertificates);
   },
   // Not render(): nothing here depends on the shared booking data or filter.
-  show(){ $("tk-create").hidden = !canEdit(); tkStrip().flush(); load(false); },
+  show(){ $("tk-create").hidden = $("tk-certs").hidden = !canEdit(); tkStrip().flush(); load(false); },
   // Same events (they're fetched once, for every year); a new year to show.
   // Also when loading failed - the month must still move into the new year.
   periodChanged(){

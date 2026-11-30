@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="css/views/apps.css">
 <link rel="stylesheet" href="css/views/admin.css">
 <link rel="stylesheet" href="css/views/ebcreate.css">
+<link rel="stylesheet" href="css/views/certificates.css">
 </head>
 <body>
 
@@ -182,7 +183,10 @@
     <span class="spacer"></span>
     <!-- Bottom right, like the Timetable's "Copy availability link" (the
          user's call, 2026-10-14): opens the course form pop-up
-         (js/views/eventbrite/create.js); admins and editors only. -->
+         (js/views/eventbrite/create.js); admins and editors only.
+         Certificates to its left (2026-11-30): the last six months'
+         attendees and their certificates (js/views/eventbrite/certificates.js). -->
+    <button type="button" class="sbtn sm" id="tk-certs" hidden>Certificates</button>
     <button type="button" class="sbtn primary sm" id="tk-create" hidden>Create event</button>
   </div>
 </div>
@@ -210,6 +214,7 @@
       <button type="button" role="tab" class="ftab" id="sheet-tab-attendees" data-tab="attendees" aria-controls="sheet-panel-attendees">Attendees <span class="fcount"></span></button>
       <!-- Forms (js/views/forms.js) -->
       <button type="button" role="tab" class="ftab" id="sheet-tab-create" data-tab="create" aria-controls="sheet-panel-create">New course</button>
+      <button type="button" role="tab" class="ftab" id="sheet-tab-certs" data-tab="certs" aria-controls="sheet-panel-certs">Attendees</button>
       <!-- The Admin page (js/views/admin.js) -->
       <button type="button" role="tab" class="ftab" id="sheet-tab-account" data-tab="account" aria-controls="sheet-panel-account">Account</button>
       <button type="button" role="tab" class="ftab" id="sheet-tab-site" data-tab="site" aria-controls="sheet-panel-site">Details</button>
@@ -271,6 +276,11 @@
 
       <!-- The Tickets page's "Create event" form (js/views/eventbrite/create.js). -->
       <section class="fpanel" role="tabpanel" id="sheet-panel-create" data-tab="create" aria-labelledby="sheet-tab-create">
+        <div class="fbody"></div>
+      </section>
+
+      <!-- The Tickets page's "Certificates" (js/views/eventbrite/certificates.js). -->
+      <section class="fpanel" role="tabpanel" id="sheet-panel-certs" data-tab="certs" aria-labelledby="sheet-tab-certs">
         <div class="fbody"></div>
       </section>
 

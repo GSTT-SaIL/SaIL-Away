@@ -14,6 +14,8 @@
 //   POST /eventbrite/upload-slot?site=
 //   POST /eventbrite/create?site=           {dry: true} builds every call, sends none
 //   POST /eventbrite/delete?site=           only drafts the board made
+//   GET  /eventbrite/certificates?site=[&refresh=1]
+//                                           admins and the site's editors: last 6 months' courses and who came
 // Admins only (the Admin page, js/views/admin.js):
 //   GET    /admin/users                     every account: name, email, role, sites
 //   POST   /admin/users                     a new account, signed in with a password
@@ -91,6 +93,9 @@ async function ebGet(token: string, path: string, params: Record<string, string>
   return body;
 }
 
+// Eventbrite sometimes sends names as Python byte strings: b'Jo'.
+const unmangle = (n: unknown) => typeof n === "string" ? n.replace(/b'([^']*)'/g, "$1").replace(/b"([^"]*)"/g, "$1").trim() : "";
+
 async function orgOf(token: string, org: string) {
   if (org) return org;
   const orgs = (await ebGet(token, "/users/me/organizations/")).organizations || [];
@@ -146,8 +151,6 @@ async function ebAttendees(req: Request, url: URL, eventId: string) {
   if (!site || !holds(p, site.id)) return json(404, { error: "No such site." });
   if (!site.token) return json(500, { error: NO_TOKEN });
   if (!/^[0-9]+$/.test(eventId)) return json(400, { error: "Invalid event id." });
-  // Eventbrite sometimes sends names as Python byte strings: b'Jo'.
-  const unmangle = (n: unknown) => typeof n === "string" ? n.replace(/b'([^']*)'/g, "$1").replace(/b"([^"]*)"/g, "$1").trim() : "";
   try {
     const out = [];
     let continuation = "";
@@ -166,6 +169,72 @@ async function ebAttendees(req: Request, url: URL, eventId: string) {
     return json(200, { attendees: out });
   } catch (err) {
     console.error("Eventbrite attendees lookup failed", String(err), eventId);
+    return json(502, { error: String((err as Error).message || err) });
+  }
+}
+
+/* ------------------------------------------------------------ certificates */
+
+// Certificates on the Tickets page (js/views/eventbrite/certificates.js):
+// every course of the last six months that has started, and who booked onto
+// it, with their email - only the site's admins and editors may ask (they
+// generate certificates, emailed to each attendee; the page never shows the
+// emails). Cancelled and refunded bookings are left out. Certificate counts
+// are cert_generated, read by the browser under row-level security.
+// Kept for 15 minutes (one Eventbrite call per course); refresh=1 skips that.
+const CERT_MONTHS = 6, CERT_TTL = 15 * 60_000;
+async function ebCertificates(req: Request, url: URL) {
+  const p = await person(req);
+  const site = await siteWithSecrets(url.searchParams.get("site") || "");
+  if (!site || !holds(p, site.id)) return json(404, { error: "No such site." });
+  if (!mayCreate(p, site.id)) return json(403, { error: "Only admins and this site's editors can make certificates." });
+  if (!site.token) return json(500, { error: NO_TOKEN });
+  const key = "cert_attendees_" + site.id;
+  if (url.searchParams.get("refresh") !== "1") {
+    const { data: c } = await db.from("cache").select("value,expires").eq("key", key).maybeSingle();
+    if (c && new Date(c.expires).getTime() > Date.now()) return json(200, c.value);
+  }
+  try {
+    const org = await orgOf(site.token, site.org);
+    const since = new Date(); since.setMonth(since.getMonth() - CERT_MONTHS);
+    const now = Date.now(), courses: any[] = [];
+    // Newest first, so paging stops at the first course older than that.
+    let done = false;
+    for (let page = 1; page <= 40 && !done; page++) {
+      const d = await ebGet(site.token, `/organizations/${org}/events/`, { status: "all", time_filter: "all",
+        order_by: "start_desc", page_size: "50", page: String(page) });
+      for (const ev of d.events || []) {
+        const start = new Date(ev.start?.utc || "").getTime();
+        if (isNaN(start) || start > now) continue;                      // not started yet
+        if (start < since.getTime()) { done = true; break; }
+        if (ev.status === "draft" || ev.status === "canceled") continue;
+        courses.push({ id: String(ev.id), name: ev.name?.text || "Untitled course", date: String(ev.start?.local || "").slice(0, 10) });
+      }
+      if (!d.pagination?.has_more_items) break;
+    }
+    // Attendees, a few courses at a time.
+    const people: any[] = [];
+    for (let i = 0; i < courses.length; i += 6) {
+      await Promise.all(courses.slice(i, i + 6).map(async (c) => {
+        let cont = "";
+        do {
+          const page = await ebGet(site.token, `/events/${c.id}/attendees/`, cont ? { continuation: cont } : {});
+          for (const a of page.attendees || []) {
+            if (a.cancelled || a.refunded) continue;
+            const pr = a.profile || {};
+            people.push({ id: String(a.id), event_id: c.id,
+              name: [pr.first_name, pr.last_name].filter(Boolean).join(" ") || unmangle(pr.name) || "Unnamed",
+              ticket: a.ticket_class_name || "", email: String(pr.email || "") });
+          }
+          cont = page.pagination?.has_more_items ? page.pagination.continuation : "";
+        } while (cont);
+      }));
+    }
+    const data = { updated: new Date().toISOString(), since: since.toISOString().slice(0, 10), courses, attendees: people };
+    await db.from("cache").upsert({ key, value: data, expires: new Date(Date.now() + CERT_TTL).toISOString() });
+    return json(200, data);
+  } catch (err) {
+    console.error("Certificates attendee lookup failed", String(err));
     return json(502, { error: String((err as Error).message || err) });
   }
 }
@@ -773,6 +842,7 @@ Deno.serve(async (req) => {
     }
     if (m === "GET" && path === "/public/courses/upcoming") return await publicCourses(req);
     if (m === "GET" && path === "/eventbrite/events") return await ebEvents(req, url);
+    if (m === "GET" && path === "/eventbrite/certificates") return await ebCertificates(req, url);
     if (m === "GET" && (r = path.match(/^\/eventbrite\/events\/([^/]+)\/attendees$/))) return await ebAttendees(req, url, r[1]);
     if (m === "GET" && path === "/eventbrite/create-info") return await ebCreateInfo(req, url);
     if (m === "POST" && path === "/eventbrite/upload-slot") return await ebUploadSlot(req, url);
