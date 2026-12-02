@@ -103,7 +103,9 @@ named after the app (the user's call, 2026-12-02 - so apps don't pile up
 in the top folder). It uses the board's shared files - `css/base.css`,
 `js/config.js`, `js/core/pb.js` for the sign-in - from `../../`, never a
 copy. Its card is a row in `apps` (Apps page, Edit) pointing at
-`https://gstt-sail.github.io/SaIL-Away/apps/<name>/`; add it to
+`https://gstt-sail.github.io/SaIL-Away/apps/<name>/` - the card opens it
+in the same tab, so the sign-in carries over (a sign-in without "Keep me
+signed in" lives in its tab); add it to
 `tools/seed.mjs` too. (`apps/` is published as a whole by
 `.github/workflows/pages.yml`, so a new app needs nothing added there.)
 Pages that belong to a board feature (`form.html`,

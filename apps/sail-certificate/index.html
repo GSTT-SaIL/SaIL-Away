@@ -22,8 +22,10 @@
      (js/certificate/certpdf.js), so the two never drift apart.
 
      Opens for anyone signed in to SaIL Away - no site or role check (the
-     user's call: it needn't be secure between staff). Nothing is saved
-     anywhere; the certificate is made in the browser. -->
+     user's call: it needn't be secure between staff), so the address alone
+     shows nothing. Its Apps card opens it in the same tab, which carries a
+     sign-in made without "Keep me signed in" across (js/views/apps.js).
+     Nothing is saved anywhere; the certificate is made in the browser. -->
 <body class="pub">
 
 <div class="banner"><img src="../../assets/sail-centre-logo.png" alt="SaIL Centre"></div>
@@ -33,13 +35,14 @@
     <span class="pubtitle">SaIL certificate</span>
     <span class="spacer"></span>
     <span class="sc-who" id="sc-who"></span>
+    <a class="sbtn" href="../../">Back to SaIL Away</a>
   </div>
 
   <!-- Shown until a signed-in session is found. -->
   <div class="sc-gate" id="sc-gate">
     <p class="sc-gatetitle">Sign in to SaIL Away first</p>
-    <p>This app is for SaIL Away accounts. Sign in there, then come back to this tab - it opens by itself.</p>
-    <a class="sbtn primary" href="../../" target="_blank" rel="noopener">Sign in to SaIL Away</a>
+    <p>Sign in to SaIL Away, then open this app from the Apps page.</p>
+    <a class="sbtn primary" href="../../">Go to SaIL Away</a>
   </div>
 
   <div class="sc" id="sc" hidden>
@@ -192,11 +195,6 @@ if(signedIn){
   $("sc").hidden = false;
   $("sc-who").textContent = pb.authStore.record?.name || "";
   preview();
-} else {
-  // Signed in on the board in another tab: open up on coming back here.
-  const check = () => { if(document.visibilityState === "visible") location.reload(); };
-  addEventListener("focus", check);
-  document.addEventListener("visibilitychange", check);
 }
 </script>
 </body>
