@@ -277,6 +277,16 @@ test("tickets: month calendar, events open a pop-up with attendees (or a clear e
   await expect(page.locator("#sheet-tab-details")).toHaveAttribute("aria-selected", "true");
   await expect(page.locator("#sheet-body")).toContainText("Date");
   await expect(page.locator("#sheet-tab-notes")).toBeHidden();
+  // Booking links: the public one, and GSTT staff (with ?discount=) on every
+  // event when the site has a staff code. Each has a Copy button.
+  await expect(page.locator("#sheet-body")).toContainText("Booking links");
+  const external = page.locator("#sheet-body .tklink", { hasText: "External" });
+  await expect(external).toHaveCount(1);
+  await expect(external.locator("a")).not.toHaveAttribute("href", /discount=/);
+  const staff = page.locator("#sheet-body .tklink", { hasText: "GSTT staff" });
+  if (await staff.count()) await expect(staff.locator("a")).toHaveAttribute("href", /[?&]discount=/);
+  await expect(page.locator("#sheet-body .tkcopy").first()).toHaveText("Copy");
+  await page.screenshot({ path: test.info().outputPath("tickets-popup.png") });
   await page.click("#sheet-tab-attendees");
   const att = page.locator("#sheet-panel-attendees .fbody");
   await expect(att).not.toContainText("Loading attendees");

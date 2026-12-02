@@ -144,9 +144,19 @@ function openEvent(id){
       <span class="tkfillpct">${pct}%</span>`}</span>`]);
   }
 
-  // Link-only tickets the board made: each one's direct link, to share.
-  if(ev.links?.length) details.push(["Direct links", ev.links.filter(l => /^https:\/\//.test(l.url)).map(l =>
-    `<div><b>${esc(l.ticket)}</b><br><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" style="overflow-wrap:anywhere">${esc(l.url)}</a></div>`).join("")]);
+  // Links to share, each with a Copy button: GSTT staff (the site's staff
+  // code added, on every event - it shows any free staff tickets), the
+  // plain public one, then each link-only ticket's direct link.
+  const links = [
+    ev.staffUrl && { ticket: "GSTT staff", note: "public and free staff tickets", url: ev.staffUrl },
+    { ticket: "External", note: "public tickets", url: ev.url },
+    ...(ev.links || []).map(l => ({ ...l, note: "direct link to this ticket" })),
+  ].filter(l => l && /^https:\/\//.test(l.url || ""));
+  if(links.length) details.push(["Booking links", links.map(l => `<div class="tklink">
+      <div class="tklinktext"><b>${esc(l.ticket)}</b> <span class="tklinknote">· ${esc(l.note)}</span><br>
+        <a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.url)}</a></div>
+      <button type="button" class="sbtn sm tkcopy" data-url="${esc(l.url)}" aria-label="Copy the ${esc(l.ticket)} link">Copy</button>
+    </div>`).join("")]);
 
   openItem({
     pill: ev.signedUp==null ? { text:"Eventbrite", bg:"var(--group)", fg:"var(--fg-2)" }
@@ -262,6 +272,13 @@ export default {
     $("tk-refresh").addEventListener("click", ()=>load(true));
     $("tk-create").addEventListener("click", openCreateEvent);
     $("tk-certs").addEventListener("click", openCertificates);
+    // Booking links' Copy buttons in the event pop-up.
+    $("sheet-body").addEventListener("click", async e=>{
+      const b = e.target.closest(".tkcopy"); if(!b) return;
+      try{ await navigator.clipboard.writeText(b.dataset.url); b.textContent = "Copied"; }
+      catch{ b.textContent = "Couldn't copy"; }
+      setTimeout(()=>{ b.textContent = "Copy"; }, 2000);
+    });
   },
   // Not render(): nothing here depends on the shared booking data or filter.
   show(){ $("tk-create").hidden = $("tk-certs").hidden = !canEdit(); tkStrip().flush(); load(false); },

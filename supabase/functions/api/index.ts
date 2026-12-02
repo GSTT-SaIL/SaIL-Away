@@ -114,6 +114,8 @@ async function ebEvents(req: Request, url: URL) {
     const org = await orgOf(site.token, site.org);
     const page = await ebGet(site.token, `/organizations/${org}/events/`, { order_by: "start_asc", status: "live", expand: "venue,ticket_classes" });
     const now = Date.now();
+    // Link-only tickets the board made (eb_link_tickets): their direct links.
+    const { data: linkRows } = await db.from("eb_link_tickets").select("event_id,name,code").eq("site", site.id);
     const events = [];
     for (const ev of page.events || []) {
       const start = ev.start || {}, end = ev.end || {};
@@ -126,17 +128,15 @@ async function ebEvents(req: Request, url: URL) {
       events.push({
         id: ev.id, name: ev.name?.text || "Untitled event", start: start.local || null, end: end.local || null,
         online: !!ev.online_event, venue: venue.name || address.localized_address_display || null, url: ev.url,
+        // The link with the site's staff code, on every event (the user's call,
+        // 2026-12-02): it shows any free staff tickets, and does no harm without.
+        staffUrl: (site.staffCode && withDiscount(String(ev.url || ""), site.staffCode)) || null,
         capacity: ev.capacity ?? (allocated || null), signedUp: classes.length ? sold : null, links: [] as { ticket: string; url: string }[],
       });
     }
-    // Direct links for link-only tickets the board made (eb_link_tickets).
-    if (events.length) {
-      const { data: rows } = await db.from("eb_link_tickets").select("event_id,name,code")
-        .eq("site", site.id).in("event_id", events.map((e) => String(e.id)));
-      for (const r of rows || []) {
-        const e = events.find((x) => String(x.id) === r.event_id), url = e && withDiscount(String(e.url || ""), r.code);
-        if (e && url) e.links.push({ ticket: r.name, url });
-      }
+    for (const r of linkRows || []) {
+      const e = events.find((x) => String(x.id) === r.event_id), url = e && withDiscount(String(e.url || ""), r.code);
+      if (e && url) e.links.push({ ticket: r.name, url });
     }
     return json(200, { events });
   } catch (err) {
@@ -750,18 +750,17 @@ async function formPost(req: Request, code: string) {
 
 const COURSES_TTL = 300_000;
 
-// The Book link, with the site's staff access code added (?discount=) when the
-// course has hidden free tickets, so staff land on Eventbrite with the free
-// GSTT ticket already showing. The code reaches anyone holding a valid link.
+// The Book link, always with the site's staff access code added (?discount=)
+// so staff land on Eventbrite with any free GSTT ticket already showing - on
+// a course without one it does nothing (the user's call, 2026-12-02: no
+// checks). The code reaches anyone holding a valid link.
+function staffLink(ev: any, code: string) {
+  const url = String(ev.url || "");
+  return (url && code && withDiscount(url, code)) || url;
+}
 // Link-only tickets (eb_link_tickets) are hidden and may be free too, but
 // the staff code doesn't show them, so they never count as staff tickets.
 const isStaffTicket = (t: any, linkOnly: Set<string>) => t.hidden && t.free && !linkOnly.has(String(t.id));
-function staffLink(ev: any, code: string, linkOnly: Set<string>) {
-  const url = String(ev.url || "");
-  const staff = (ev.ticket_classes || []).some((t: any) => isStaffTicket(t, linkOnly));
-  if (!url || !code || !staff) return url;
-  return withDiscount(url, code) || url;
-}
 
 // The course's ticket types, as the booker will see them: the public ones,
 // plus hidden free staff ones when the Book link carries the code to show
@@ -815,7 +814,7 @@ async function publicCourses(req: Request) {
       const prices = tickets.map((t: any) => t.price);
       return {
         name: x.name?.text || "", summary: x.summary || "", start: x.start?.local || "", end: x.end?.local || "",
-        online: !!x.online_event, venue: x.venue?.name || "", url: staffLink(x, site.staffCode, linkOnly), image: x.logo?.url || "",
+        online: !!x.online_event, venue: x.venue?.name || "", url: staffLink(x, site.staffCode), image: x.logo?.url || "",
         sold_out: tickets.length ? tickets.every((t: any) => t.status === "full") : !!ta.is_sold_out,
         price_min: tickets.length ? Math.min(...prices) : Number(lo.major_value || 0),
         price_max: tickets.length ? Math.max(...prices) : Number(hi.major_value || 0),
