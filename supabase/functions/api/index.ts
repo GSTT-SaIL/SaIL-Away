@@ -808,11 +808,18 @@ async function publicCourses(req: Request) {
     const linkOnly = new Set((linkRows || []).map((r) => String(r.ticket_class_id)));
     const courses = events.map((x) => {
       const ta = x.ticket_availability || {}, lo = ta.minimum_ticket_price || {}, hi = ta.maximum_ticket_price || {};
+      const tickets = ticketTypes(x, site.staffCode, linkOnly);
+      // Full and the price come from the tickets this page lists (which can
+      // include hidden staff ones), so the card never says Full while its list
+      // shows places; Eventbrite's own summary only when it sent no tickets.
+      const prices = tickets.map((t: any) => t.price);
       return {
         name: x.name?.text || "", summary: x.summary || "", start: x.start?.local || "", end: x.end?.local || "",
         online: !!x.online_event, venue: x.venue?.name || "", url: staffLink(x, site.staffCode, linkOnly), image: x.logo?.url || "",
-        sold_out: !!ta.is_sold_out, price_min: Number(lo.major_value || 0), price_max: Number(hi.major_value || 0),
-        tickets: ticketTypes(x, site.staffCode, linkOnly),
+        sold_out: tickets.length ? tickets.every((t: any) => t.status === "full") : !!ta.is_sold_out,
+        price_min: tickets.length ? Math.min(...prices) : Number(lo.major_value || 0),
+        price_max: tickets.length ? Math.max(...prices) : Number(hi.major_value || 0),
+        tickets,
       };
     });
     const data = { updated: new Date().toISOString(), courses };
