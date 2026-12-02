@@ -104,7 +104,9 @@ in the top folder). It uses the board's shared files - `css/base.css`,
 `js/config.js`, `js/core/pb.js` for the sign-in - from `../../`, never a
 copy. Its card is a row in `apps` (Apps page, Edit) pointing at
 `https://gstt-sail.github.io/SaIL-Away/apps/<name>/`; add it to
-`tools/seed.mjs` too. Pages that belong to a board feature (`form.html`,
+`tools/seed.mjs` too. (`apps/` is published as a whole by
+`.github/workflows/pages.yml`, so a new app needs nothing added there.)
+Pages that belong to a board feature (`form.html`,
 `availability.html`, `public/courses/`) aren't apps.
 
 - **`apps/sail-certificate/`** - one SaIL course certificate made by hand,

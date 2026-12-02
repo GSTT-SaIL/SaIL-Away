@@ -1,7 +1,7 @@
 # Publishes the board to GitHub Pages on every push to main.
 #
-# Only the site's own files are published - the pages, css/, js/, assets/
-# and public/ - copied into a fresh folder, so docs, tests, tools and the
+# Only the site's own files are published - the pages, css/, js/, assets/,
+# public/ and apps/ - copied into a fresh folder, so docs, tests, tools and the
 # Supabase project files never reach the web server (the old nginx
 # allowlist's job). A new top-level page or folder must be added here.
 name: Pages
@@ -32,7 +32,7 @@ jobs:
         run: |
           mkdir _site
           cp index.html availability.html form.html styleguide.html 404.html _site/
-          cp -r css js assets public _site/
+          cp -r css js assets public apps _site/
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
