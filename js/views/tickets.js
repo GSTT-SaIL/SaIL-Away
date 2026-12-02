@@ -145,18 +145,15 @@ function openEvent(id){
   }
 
   // Links to share, each with a Copy button: GSTT staff (the site's staff
-  // code added, on every event - it shows any free staff tickets), the
-  // plain public one, then each link-only ticket's direct link.
+  // code added, on every event - it shows any free staff tickets) and the
+  // plain public one at once; then each direct link, read from the event's
+  // access codes on Eventbrite now it's open (loadLinks).
   const links = [
     ev.staffUrl && { ticket: "GSTT staff", note: "public and free staff tickets", url: ev.staffUrl },
     { ticket: "External", note: "public tickets", url: ev.url },
-    ...(ev.links || []).map(l => ({ ...l, note: "direct link to this ticket" })),
   ].filter(l => l && /^https:\/\//.test(l.url || ""));
-  if(links.length) details.push(["Booking links", links.map(l => `<div class="tklink">
-      <div class="tklinktext"><b>${esc(l.ticket)}</b> <span class="tklinknote">· ${esc(l.note)}</span><br>
-        <a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.url)}</a></div>
-      <button type="button" class="sbtn sm tkcopy" data-url="${esc(l.url)}" aria-label="Copy the ${esc(l.ticket)} link">Copy</button>
-    </div>`).join("")]);
+  details.push(["Booking links", linksHTML(links) + `<div class="tkdirect" data-ev="${esc(ev.id)}">
+      <p class="tknote loading" role="status"><span class="spinner"></span>Checking Eventbrite for direct links&hellip;</p></div>`]);
 
   openItem({
     pill: ev.signedUp==null ? { text:"Eventbrite", bg:"var(--group)", fg:"var(--fg-2)" }
@@ -169,6 +166,31 @@ function openEvent(id){
     counts: { attendees: ev.signedUp ?? "" },
     fill: { attendees: (body, isCurrent) => loadAttendees(ev, body, isCurrent) },
   });
+  loadLinks(ev);
+}
+
+const linksHTML = links => links.map(l => `<div class="tklink">
+    <div class="tklinktext"><b>${esc(l.ticket)}</b> <span class="tklinknote">· ${esc(l.note)}</span><br>
+      <a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.url)}</a></div>
+    <button type="button" class="sbtn sm tkcopy" data-url="${esc(l.url)}" aria-label="Copy the ${esc(l.ticket)} link">Copy</button>
+  </div>`).join("");
+
+// The event's direct links, live from Eventbrite each time it's opened (so
+// a code added or removed there shows straight away). Dropped if the
+// pop-up has moved on to another event, or the user signed out.
+async function loadLinks(ev){
+  const gen = TK.gen;
+  const box = () => document.querySelector(`#sheet-body .tkdirect[data-ev="${CSS.escape(ev.id)}"]`);
+  let html;
+  try{
+    const res = await pb.send(`/api/eventbrite/events/${encodeURIComponent(ev.id)}/links`, { query: { site: siteId() } });
+    html = linksHTML((res.links || []).filter(l => /^https:\/\//.test(l.url || ""))
+      .map(l => ({ ...l, note: "direct link to this ticket" })));
+  }catch(err){
+    html = `<p class="tknote">Could not check for direct links (${esc(tkErr(err))}).</p>`;
+  }
+  const b = gen === TK.gen && box();
+  if(b) b.innerHTML = html;
 }
 
 async function loadAttendees(ev, body, isCurrent){

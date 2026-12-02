@@ -10,6 +10,7 @@
 // Signed in (Authorization: Bearer <the person's token>):
 //   GET  /eventbrite/events?site=           upcoming events and sign-ups
 //   GET  /eventbrite/events/<id>/attendees?site=
+//   GET  /eventbrite/events/<id>/links?site=  its direct links, from its access codes
 //   GET  /eventbrite/create-info?site=      admins and the site's editors
 //   POST /eventbrite/upload-slot?site=
 //   POST /eventbrite/create?site=           {dry: true} builds every call, sends none
@@ -114,14 +115,15 @@ async function ebEvents(req: Request, url: URL) {
     const org = await orgOf(site.token, site.org);
     const page = await ebGet(site.token, `/organizations/${org}/events/`, { order_by: "start_asc", status: "live", expand: "venue,ticket_classes" });
     const now = Date.now();
-    // Link-only tickets the board made (eb_link_tickets): their direct links.
-    const { data: linkRows } = await db.from("eb_link_tickets").select("event_id,name,code").eq("site", site.id);
     const events = [];
     for (const ev of page.events || []) {
       const start = ev.start || {}, end = ev.end || {};
       const finishes = new Date(end.utc || start.utc).getTime();
       if (!isNaN(finishes) && finishes < now) continue;
-      const classes = (ev.ticket_classes || []).filter((t: any) => !t.hidden);
+      // Every ticket, hidden ones too (the user's call, 2026-12-02): staff and
+      // direct-link bookings are sign-ups, and a course with only hidden
+      // tickets would otherwise have no count at all.
+      const classes = ev.ticket_classes || [];
       const sold = classes.reduce((n: number, t: any) => n + (t.quantity_sold || 0), 0);
       const allocated = classes.reduce((n: number, t: any) => n + (t.quantity_total || 0), 0);
       const venue = ev.venue || {}, address = venue.address || {};
@@ -131,12 +133,8 @@ async function ebEvents(req: Request, url: URL) {
         // The link with the site's staff code, on every event (the user's call,
         // 2026-12-02): it shows any free staff tickets, and does no harm without.
         staffUrl: (site.staffCode && withDiscount(String(ev.url || ""), site.staffCode)) || null,
-        capacity: ev.capacity ?? (allocated || null), signedUp: classes.length ? sold : null, links: [] as { ticket: string; url: string }[],
+        capacity: ev.capacity ?? (allocated || null), signedUp: classes.length ? sold : null,
       });
-    }
-    for (const r of linkRows || []) {
-      const e = events.find((x) => String(x.id) === r.event_id), url = e && withDiscount(String(e.url || ""), r.code);
-      if (e && url) e.links.push({ ticket: r.name, url });
     }
     return json(200, { events });
   } catch (err) {
@@ -169,6 +167,43 @@ async function ebAttendees(req: Request, url: URL, eventId: string) {
     return json(200, { attendees: out });
   } catch (err) {
     console.error("Eventbrite attendees lookup failed", String(err), eventId);
+    return json(502, { error: String((err as Error).message || err) });
+  }
+}
+
+// One event's direct links (the Tickets pop-up asks when the event is
+// opened - the user's call, 2026-12-02: not for every event up front, as
+// Eventbrite only lists codes one event at a time). Read live from the
+// event's access codes, so a change made in Eventbrite shows at once: every
+// access code but the site's staff code is a direct link to the tickets it
+// shows. The staff code's link is already on the event (staffUrl).
+async function ebLinks(req: Request, url: URL, eventId: string) {
+  const p = await person(req);
+  const site = await siteWithSecrets(url.searchParams.get("site") || "");
+  if (!site || !holds(p, site.id)) return json(404, { error: "No such site." });
+  if (!site.token) return json(500, { error: NO_TOKEN });
+  if (!/^[0-9]+$/.test(eventId)) return json(400, { error: "Invalid event id." });
+  try {
+    const org = await orgOf(site.token, site.org);
+    const ev = await ebGet(site.token, `/events/${eventId}/`, { expand: "ticket_classes" });
+    const names = new Map<string, string>((ev.ticket_classes || []).map((t: any) => [String(t.id), String(t.name || "")]));
+    const links: { ticket: string; url: string }[] = [];
+    let page = 1, more = true;
+    while (more && page <= 10) {
+      const d = await ebGet(site.token, `/organizations/${org}/discounts/`, { scope: "event", event_id: eventId, page: String(page) });
+      for (const x of d.discounts || []) {
+        if (x.type !== "access" || !x.code || x.code === site.staffCode) continue;
+        const ids: string[] = (x.ticket_class_ids || []).map(String);
+        const ticket = ids.length ? ids.map((id) => names.get(id) || "A deleted ticket").join(", ") : "Every hidden ticket";
+        const link = withDiscount(String(ev.url || ""), x.code);
+        if (link) links.push({ ticket, url: link });
+      }
+      more = !!d.pagination?.has_more_items; page++;
+    }
+    links.sort((a, b) => a.ticket.localeCompare(b.ticket));
+    return json(200, { links });
+  } catch (err) {
+    console.error("Eventbrite links lookup failed", String(err), eventId);
     return json(502, { error: String((err as Error).message || err) });
   }
 }
@@ -454,19 +489,15 @@ async function ebCreate(req: Request, url: URL) {
     }
 
     // Each link-only ticket: its own new code, and the direct link that
-    // carries it. Recorded so the Tickets pop-up can show the link again
-    // and the public course list leaves the ticket out.
+    // carries it. Nothing is kept: the Tickets pop-up reads the codes back
+    // from Eventbrite (ebLinks).
     const eventUrl = String(made.data.url || "") || "https://www.eventbrite.co.uk/e/" + eid;
     for (const t of tickets.filter((t) => t.kind === "link" && tc[t.id])) {
       const code = newCode();
       const r = await call("POST", `/organizations/${org}/discounts/`,
         { discount: { type: "access", code, event_id: eid, ticket_class_ids: [tc[t.id]], quantity_available: t.places } });
       const link = dry ? "" : withDiscount(eventUrl, code);
-      if (r.ok && !dry) {
-        const { error } = await db.from("eb_link_tickets").insert({ site: site.id, event_id: eid, ticket_class_id: tc[t.id], name: t.name, code });
-        if (error) console.error("Recording a link ticket failed", error.message, eid);
-        codes.push({ ticket: t.name, code, link });
-      }
+      if (r.ok && !dry) codes.push({ ticket: t.name, code, link });
       log("Direct link: " + t.name, mark(r.ok), r.ok
         ? (dry ? "A new access code just for this ticket, and a link that carries it" : link) : r.data);
     }
@@ -514,10 +545,7 @@ async function ebDelete(req: Request, url: URL) {
     if (!rec) { out.push({ id: eid, ok: false, detail: "Not made by the board here, so not deleted" }); continue; }
     const res = await fetch(`${EB}/events/${eid}/`, { method: "DELETE", headers: { Authorization: "Bearer " + site.token },
                                                       signal: AbortSignal.timeout(30_000) });
-    if (res.ok) {
-      await db.from("eb_created").delete().eq("id", rec.id);
-      await db.from("eb_link_tickets").delete().eq("site", site.id).eq("event_id", eid);
-    }
+    if (res.ok) await db.from("eb_created").delete().eq("id", rec.id);
     out.push({ id: eid, ok: res.ok, detail: res.ok ? "" : "HTTP " + res.status });
   }
   return json(200, { deleted: out });
@@ -758,17 +786,19 @@ function staffLink(ev: any, code: string) {
   const url = String(ev.url || "");
   return (url && code && withDiscount(url, code)) || url;
 }
-// Link-only tickets (eb_link_tickets) are hidden and may be free too, but
-// the staff code doesn't show them, so they never count as staff tickets.
-const isStaffTicket = (t: any, linkOnly: Set<string>) => t.hidden && t.free && !linkOnly.has(String(t.id));
+// Every hidden free ticket counts as a staff ticket (the user's call,
+// 2026-12-02): reading each course's access codes would cost one Eventbrite
+// call per course. So a free direct-link-only ticket shows here too, though
+// the staff code doesn't show it on Eventbrite.
+const isStaffTicket = (t: any) => t.hidden && t.free;
 
 // The course's ticket types, as the booker will see them: the public ones,
 // plus hidden free staff ones when the Book link carries the code to show
 // them. Name, price (0 = free), places left and whether it can be booked.
 const TICKET_STATUS: Record<string, string> = { AVAILABLE: "open", SOLD_OUT: "full", NOT_YET_ON_SALE: "soon", SALES_ENDED: "ended" };
-function ticketTypes(ev: any, code: string, linkOnly: Set<string>) {
+function ticketTypes(ev: any, code: string) {
   return (ev.ticket_classes || [])
-    .filter((t: any) => !t.hidden || (code && isStaffTicket(t, linkOnly)))
+    .filter((t: any) => !t.hidden || (code && isStaffTicket(t)))
     .map((t: any) => {
       const total = Number(t.quantity_total), sold = Number(t.quantity_sold);
       return {
@@ -803,11 +833,9 @@ async function publicCourses(req: Request) {
       events.push(...(d.events || []));
       if (!d.pagination?.has_more_items) break;
     }
-    const { data: linkRows } = await db.from("eb_link_tickets").select("ticket_class_id").eq("site", site.id);
-    const linkOnly = new Set((linkRows || []).map((r) => String(r.ticket_class_id)));
     const courses = events.map((x) => {
       const ta = x.ticket_availability || {}, lo = ta.minimum_ticket_price || {}, hi = ta.maximum_ticket_price || {};
-      const tickets = ticketTypes(x, site.staffCode, linkOnly);
+      const tickets = ticketTypes(x, site.staffCode);
       // Full and the price come from the tickets this page lists (which can
       // include hidden staff ones), so the card never says Full while its list
       // shows places; Eventbrite's own summary only when it sent no tickets.
@@ -850,6 +878,7 @@ Deno.serve(async (req) => {
     if (m === "GET" && path === "/eventbrite/events") return await ebEvents(req, url);
     if (m === "GET" && path === "/eventbrite/certificates") return await ebCertificates(req, url);
     if (m === "GET" && (r = path.match(/^\/eventbrite\/events\/([^/]+)\/attendees$/))) return await ebAttendees(req, url, r[1]);
+    if (m === "GET" && (r = path.match(/^\/eventbrite\/events\/([^/]+)\/links$/))) return await ebLinks(req, url, r[1]);
     if (m === "GET" && path === "/eventbrite/create-info") return await ebCreateInfo(req, url);
     if (m === "POST" && path === "/eventbrite/upload-slot") return await ebUploadSlot(req, url);
     if (m === "POST" && path === "/eventbrite/create") return await ebCreate(req, url);
