@@ -100,18 +100,16 @@ Form links are `form.html#<code>`; the public availability page is
 A tool of its own, opened from a card on the Apps page, lives in its own
 folder: `apps/<name>/index.html` plus its own CSS, the folder and files
 named after the app (the user's call, 2026-12-02 - so apps don't pile up
-in the top folder). It uses the board's shared files - `css/base.css`,
-`js/config.js`, `js/core/pb.js` for the sign-in - from `../../`, never a
-copy. Its card is a row in `apps` (Apps page, Edit) pointing at
-`https://gstt-sail.github.io/SaIL-Away/apps/<name>/` - the card opens it
-in the same tab, so the sign-in carries over (a sign-in without "Keep me
-signed in" lives in its tab); add it to
+in the top folder). It uses the board's shared files (`css/base.css`, `js/`) from `../../`,
+never a copy. Its card is a row in `apps` (Apps page, Edit) pointing at
+`https://gstt-sail.github.io/SaIL-Away/apps/<name>/`, opened in a new
+tab; add it to
 `tools/seed.mjs` too. (`apps/` is published as a whole by
 `.github/workflows/pages.yml`, so a new app needs nothing added there.)
 Pages that belong to a board feature (`form.html`,
 `availability.html`, `public/courses/`) aren't apps.
 
 - **`apps/sail-certificate/`** - one SaIL course certificate made by hand,
-  with optional custom details (bold, bullets), as a PDF. Anyone signed in
-  to SaIL Away can use it. The certificate itself is
+  with optional custom details (bold, bullets), as a PDF. A plain public
+  page - no sign-in (the user's call: a public page gains nothing from one). The certificate itself is
   `js/certificate/certpdf.js`, shared with the Tickets Certificates pop-up.

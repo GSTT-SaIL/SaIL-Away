@@ -1,14 +1,8 @@
 /* The SaIL certificate app (apps/sail-certificate/index.html, 2026-12-02):
    the flyer generator's plan - the form in a column on the left, the
    certificate's live preview filling the rest, on the grey panel. Tokens only. */
-.sc-who{font-size:var(--t-s);color:var(--fg-2)}
-
-.sc-gate{margin:64px auto;max-width:360px;text-align:center;color:var(--fg-2);font-size:var(--t-base)}
-.sc-gate p{margin:0 0 12px}
-.sc-gate .sc-gatetitle{font-size:var(--t-xl);font-weight:600;color:var(--fg)}
 
 .sc{flex:1;min-height:0;display:grid;grid-template-columns:360px minmax(0,1fr)}
-.sc[hidden]{display:none}
 .sc-form{overflow-y:auto;padding:20px 24px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:16px}
 .sc-form .fblock{display:flex;flex-direction:column;gap:6px}
 .sc-form .flabel{font-size:var(--t-s);font-weight:500;color:var(--fg-2)}

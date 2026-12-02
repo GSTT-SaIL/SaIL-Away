@@ -334,11 +334,11 @@ reduced motion.
   uses - the user's call), the wording sits centred between the page's
   left edge and a pale grey divider at 6in, and the details - bold words,
   magenta bullets - go left-aligned on the right, shrinking to fit.
-- **Apps** (`apps/<name>/`, e.g. the SaIL certificate) are their own pages
-  but use the board's look: `body.pub`, the banner with the SaIL logo, the
-  `.bar` with the app's name, `.ed` fields and `.sbtn` buttons. The
+- **Apps** (`apps/<name>/`, e.g. the SaIL certificate) are plain pages of
+  their own - no banner, title bar or sign-in (the user's call,
+  2026-12-02) - using the board's `.ed` fields and `.sbtn` buttons. The
   certificate app is the flyer generator's plan: a 360px form column on the
-  left and the live preview on the grey panel.
+  left and the live preview on the grey panel, filling the window.
 
 ---
 

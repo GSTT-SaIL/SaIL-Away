@@ -10,7 +10,6 @@
 <link rel="apple-touch-icon" href="../../assets/apple-touch-icon.png">
 <link rel="stylesheet" href="../../css/base.css">
 <link rel="stylesheet" href="sail-certificate.css">
-<script src="../../js/config.js"></script>
 <script src="../../js/vendor/jspdf.umd.min.js"></script>
 </head>
 <!-- The SaIL certificate app (the user's design, 2026-12-02), opened from
@@ -21,31 +20,13 @@
      The certificate is the one the Tickets Certificates pop-up makes
      (js/certificate/certpdf.js), so the two never drift apart.
 
-     Opens for anyone signed in to SaIL Away - no site or role check (the
-     user's call: it needn't be secure between staff), so the address alone
-     shows nothing. Its Apps card opens it in the same tab, which carries a
-     sign-in made without "Keep me signed in" across (js/views/apps.js).
+     A plain page, open to anyone with the address - no sign-in, banner or
+     title bar (the user's call, 2026-12-02: a public page gains nothing
+     from a sign-in). Its Apps card opens it in a new tab like any other.
      Nothing is saved anywhere; the certificate is made in the browser. -->
-<body class="pub">
+<body>
 
-<div class="banner"><img src="../../assets/sail-centre-logo.png" alt="SaIL Centre"></div>
-
-<div class="app">
-  <div class="bar">
-    <span class="pubtitle">SaIL certificate</span>
-    <span class="spacer"></span>
-    <span class="sc-who" id="sc-who"></span>
-    <a class="sbtn" href="../../">Back to SaIL Away</a>
-  </div>
-
-  <!-- Shown until a signed-in session is found. -->
-  <div class="sc-gate" id="sc-gate">
-    <p class="sc-gatetitle">Sign in to SaIL Away first</p>
-    <p>Sign in to SaIL Away, then open this app from the Apps page.</p>
-    <a class="sbtn primary" href="../../">Go to SaIL Away</a>
-  </div>
-
-  <div class="sc" id="sc" hidden>
+  <div class="sc" id="sc">
     <form class="sc-form" id="sc-form" autocomplete="off">
       <div class="fblock">
         <label class="flabel" for="sc-name">Name</label>
@@ -81,16 +62,13 @@
       <div class="sc-paper"><canvas id="sc-canvas" width="2000" role="img" aria-label="Certificate preview"></canvas></div>
     </section>
   </div>
-</div>
 
 <script type="module">
-import { pb } from "../../js/core/pb.js";
 import { certificatePDF, certificateCanvas } from "../../js/certificate/certpdf.js";
 import { fileName, download } from "../../js/certificate/save.js";
 
 const $ = id => document.getElementById(id);
 const FIT_NOTE = "Goes on the right of the certificate, and shrinks to fit.";
-const signedIn = pb.authStore.isValid;
 
 const today = new Date();
 $("sc-date").value = new Date(today - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -189,13 +167,7 @@ $("sc-form").addEventListener("submit", async e => {
   $("sc-status").textContent = "Certificate downloaded.";
 });
 
-// ---- the gate: a SaIL Away sign-in ----
-if(signedIn){
-  $("sc-gate").hidden = true;
-  $("sc").hidden = false;
-  $("sc-who").textContent = pb.authStore.record?.name || "";
-  preview();
-}
+preview();
 </script>
 </body>
 </html>

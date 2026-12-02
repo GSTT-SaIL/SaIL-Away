@@ -31,25 +31,6 @@ const ROLES = [["admin", "Admins"], ["editor", "Editors"], ["viewer", "Viewers"]
 const safeUrl = u => /^https?:\/\//i.test(u || "") ? u : "";
 const host = u => { try { return new URL(u).host.replace(/^www\./, ""); } catch { return ""; } };
 
-// SaIL Away's own apps (apps/<name>/, README "Apps") open in this tab, on
-// this copy of the site: a sign-in without "Keep me signed in" lives in the
-// tab, so a new tab would ask again (the user's report, 2026-12-02). Any
-// other link opens in a new tab as before.
-const APPS_PATH = new URL("apps/", location.href).pathname;
-function ownApp(u){
-  try{
-    const url = new URL(u);
-    if(!url.pathname.startsWith(APPS_PATH)) return null;
-    if(url.origin !== location.origin && !url.hostname.endsWith(".github.io")) return null;
-    return url.pathname + url.search + url.hash;
-  }catch{ return null; }
-}
-const linkAttrs = u => {
-  if(!u) return "";
-  const own = ownApp(u);
-  return own ? ` href="${esc(own)}"` : ` href="${esc(u)}" target="_blank" rel="noopener noreferrer"`;
-};
-
 const me = () => pb.authStore.record || {};
 // Matches app.can_write_all(): admin, or an editor holding every site it's on.
 const mayChange = a => me().role === "admin" ||
@@ -95,14 +76,14 @@ function render(){
   const add = canEdit() && !q ? `<button type="button" class="appcard appadd" data-add>
       <span class="appaddplus" aria-hidden="true">+</span><span>Add app</span></button>` : "";
   const cards = shown.map(a => `
-    <a class="appcard${forMyRole(a) ? "" : " offrole"}" data-id="${esc(a.id)}"${linkAttrs(a.url)}>
+    <a class="appcard${forMyRole(a) ? "" : " offrole"}" data-id="${esc(a.id)}"${a.url ? ` href="${esc(a.url)}" target="_blank" rel="noopener noreferrer"` : ""}>
       <div class="appimg"${a.image ? "" : ` style="--app:${esc(tint)}"`}>${a.image
         ? `<img src="${esc(a.image)}" alt="" loading="lazy">`
         : `<span>${esc(a.title.trim().charAt(0).toUpperCase())}</span>`}</div>
       <div class="appbody">
         <h3>${esc(a.title)}</h3>
         ${a.description ? `<p>${esc(a.description)}</p>` : ""}
-        ${a.url ? `<span class="apphost">${esc(ownApp(a.url) ? "SaIL Away" : host(a.url))}</span>` : ""}
+        ${a.url ? `<span class="apphost">${esc(host(a.url))}</span>` : ""}
         ${forMyRole(a) ? "" : `<span class="appnote">Hidden from ${esc(roleWord(me().role))}</span>`}
       </div>
     </a>`).join("");
