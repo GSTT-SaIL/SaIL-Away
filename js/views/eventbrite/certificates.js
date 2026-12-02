@@ -18,7 +18,7 @@ import { pb, sb } from "../../core/pb.js";
 import { esc } from "../../core/util.js";
 import { site, siteId, siteColour } from "../../core/site.js";
 import { openItem } from "../sheet.js";
-import { certificateEmail, validEmail, fileName, download } from "./certemail.js";
+import { certificateEmail, validEmail, fileName, download, nameCase } from "./certemail.js";
 
 const longDate = iso => iso ? new Date(iso + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
 const genLabel = n => n === 0 ? "Generate" : n === 1 ? "Generated" : `${n}× generated`;
@@ -78,7 +78,7 @@ function build(body, isCurrent){
       ]);
       if(gen !== S.gen || !isCurrent()) return;
       S.courses = new Map(data.courses.map(c => [c.id, c]));
-      S.people = data.attendees;
+      S.people = data.attendees.map(p => ({ ...p, name: nameCase(p.name) }));   // list, certificate, email and file all use the capitalised name
       S.times = new Map(counts.map(c => [c.attendee_id, c.times]));
       S.since = data.since;
       const cur = $(".ccourse").value;

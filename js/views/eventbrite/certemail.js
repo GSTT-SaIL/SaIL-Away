@@ -26,6 +26,23 @@ export const fileName = s => oneLine(s).replace(/[\\/:*?"<>|]+/g, "").replace(/\
 
 const longDate = iso => new Date(iso + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
+// A name as booked, with capitals put right where people typed it all lower
+// or ALL UPPER case ("jane o'brien-smith" / "JANE O'BRIEN-SMITH" -> "Jane
+// O'Brien-Smith", "mcdonald" -> "McDonald"). Only words in one case change, so
+// a name typed with its own capitals ("de Souza", "MacLeod") is kept as it is;
+// particles after the first word go lower ("VAN DER BERG" -> "Van der Berg").
+const PARTICLES = new Set(["de", "da", "di", "do", "dos", "das", "du", "del", "della", "der", "den", "van", "von", "la", "le", "bin", "binti", "al", "el", "ter", "ten"]);
+export function nameCase(name){
+  return oneLine(name).replace(/\s+/g, " ").split(" ").map((w, i) => {
+    const lower = w.toLocaleLowerCase("en-GB");
+    const shouting = w === w.toLocaleUpperCase("en-GB") && (w.match(/\p{L}/gu) || []).length > 1;
+    if(w !== lower && !shouting) return w;   // mixed case: typed on purpose
+    if(i > 0 && PARTICLES.has(lower)) return lower;
+    return lower.replace(/(^|[-'’.])(\p{L})/gu, (m, sep, ch) => sep + ch.toLocaleUpperCase("en-GB"))
+      .replace(/^Mc(\p{L})(?=\p{L})/u, (m, ch) => "Mc" + ch.toLocaleUpperCase("en-GB"));
+  }).join(" ");
+}
+
 export function emailText(person){
   const first = oneLine(person.name).split(" ")[0] || "there";
   return {
