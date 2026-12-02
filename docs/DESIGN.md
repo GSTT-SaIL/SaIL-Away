@@ -324,6 +324,21 @@ reduced motion.
   was tried and dropped).
   Timetable columns are 150px minimum (Tickets' are 130px) so the week fits.
 - The public form page uses 40px fields and 15px text (touch-friendly).
+- **The SaIL certificate** (`js/certificate/certpdf.js` - a PDF, and the
+  same page on a canvas for previews) follows the brand certificate
+  template, with the user's changes (2026-12-02): the magenta block's
+  slanted edge is centred on the page, not 6.2in across. With **custom
+  details** (the SaIL certificate app's "Add custom details") it changes
+  layout: the band's right part is **NHS Blue** with the **white Trust
+  logo** top right instead of the photo (the brand keeps both for other
+  uses - the user's call), the wording sits centred between the page's
+  left edge and a pale grey divider at 6in, and the details - bold words,
+  magenta bullets - go left-aligned on the right, shrinking to fit.
+- **Apps** (`apps/<name>/`, e.g. the SaIL certificate) are their own pages
+  but use the board's look: `body.pub`, the banner with the SaIL logo, the
+  `.bar` with the app's name, `.ed` fields and `.sbtn` buttons. The
+  certificate app is the flyer generator's plan: a 360px form column on the
+  left and the live preview on the grey panel.
 
 ---
 

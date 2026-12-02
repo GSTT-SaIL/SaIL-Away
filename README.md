@@ -12,6 +12,7 @@ quotes and invoices, forms, Eventbrite listings - as a static site on
 
 ```
 index.html, availability.html, form.html, styleguide.html, 404.html   the pages
+apps/<name>/                    standalone apps opened from an Apps card (see below)
 css/, js/, assets/, public/     what the pages use (js/config.js says where Supabase is)
 supabase/migrations/            the database: tables, row-level security, triggers
 supabase/functions/api/         the server routes (Eventbrite, public pages) - one Edge Function
@@ -93,3 +94,20 @@ one - e.g. `python3 -m http.server` in a parent folder holding a
 
 Form links are `form.html#<code>`; the public availability page is
 `availability.html?site=<code>`.
+
+### Apps
+
+A tool of its own, opened from a card on the Apps page, lives in its own
+folder: `apps/<name>/index.html` plus its own CSS, the folder and files
+named after the app (the user's call, 2026-12-02 - so apps don't pile up
+in the top folder). It uses the board's shared files - `css/base.css`,
+`js/config.js`, `js/core/pb.js` for the sign-in - from `../../`, never a
+copy. Its card is a row in `apps` (Apps page, Edit) pointing at
+`https://gstt-sail.github.io/SaIL-Away/apps/<name>/`; add it to
+`tools/seed.mjs` too. Pages that belong to a board feature (`form.html`,
+`availability.html`, `public/courses/`) aren't apps.
+
+- **`apps/sail-certificate/`** - one SaIL course certificate made by hand,
+  with optional custom details (bold, bullets), as a PDF. Anyone signed in
+  to SaIL Away can use it. The certificate itself is
+  `js/certificate/certpdf.js`, shared with the Tickets Certificates pop-up.

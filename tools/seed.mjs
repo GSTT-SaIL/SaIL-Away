@@ -337,8 +337,10 @@ async function main() {
       sites: [sail.id], roles: ["admin", "editor"], sort: 2 },
     { title: "Finance portal", description: "Purchase orders and approvals.", url: "https://example.com/finance",
       sites: [sail.id, cssc.id], roles: ["admin"], sort: 3 },
+    { title: "SaIL certificate", description: "Make a SaIL course certificate for one person, with optional custom details, as a PDF.",
+      url: `${SITE_URL}/apps/sail-certificate/`, sites: [sail.id], roles: ["admin", "editor", "viewer"], sort: 4 },
   ]);
-  console.log("apps: 4");
+  console.log("apps: 5");
   console.log("Done.");
 }
 

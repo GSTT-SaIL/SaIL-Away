@@ -7,6 +7,8 @@
 
      const blob = certificateEmail({ name, email, course, date }, pdfBytes);  */
 
+import { fileName } from "../../certificate/save.js";
+
 const CRLF = "\r\n";
 const EMAIL = /^[^\s@<>()",;:\\[\]]+@[^\s@<>()",;:\\[\]]+\.[^\s@<>()",;:\\[\]]+$/;
 export const validEmail = e => EMAIL.test(String(e || "")) && String(e).length <= 254;
@@ -21,8 +23,6 @@ const wrap = s => s.replace(/.{1,76}/g, m => m + CRLF);
 // A header value that may hold any letters, kept to one line (no header can be slipped in).
 const word = s => /^[\x20-\x7e]*$/.test(s) ? s : `=?UTF-8?B?${b64(utf8(s))}?=`;
 const oneLine = s => String(s || "").replace(/[\r\n]+/g, " ").trim();
-// A file name safe on Windows.
-export const fileName = s => oneLine(s).replace(/[\\/:*?"<>|]+/g, "").replace(/\s+/g, " ").slice(0, 120) || "Certificate";
 
 const longDate = iso => new Date(iso + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
@@ -88,13 +88,4 @@ export function certificateEmail(person, pdfBytes){
     "",
   ].join(CRLF);
   return new Blob([eml], { type: "message/rfc822" });
-}
-
-// Hands a file to the browser as a download.
-export function download(blob, name){
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
 }

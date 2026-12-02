@@ -9,7 +9,7 @@
      the server). Courses that have started, cancelled and refunded bookings
      left out; each person's email comes too, never shown - it only addresses
      their certificate email. Kept 15 minutes; Refresh skips that.
-   - Generate: the PDF (certpdf.js) put into an unsent Outlook email to the
+   - Generate: the PDF (js/certificate/certpdf.js) put into an unsent Outlook email to the
      attendee (certemail.js, a .eml download - open it, press Send); someone
      with no email on Eventbrite gets the PDF alone. Then cert_generate() (a
      database function) counts it, and the button says "Generated",
@@ -18,7 +18,8 @@ import { pb, sb } from "../../core/pb.js";
 import { esc } from "../../core/util.js";
 import { site, siteId, siteColour } from "../../core/site.js";
 import { openItem } from "../sheet.js";
-import { certificateEmail, validEmail, fileName, download, nameCase } from "./certemail.js";
+import { certificateEmail, validEmail, nameCase } from "./certemail.js";
+import { fileName, download } from "../../certificate/save.js";
 
 const longDate = iso => iso ? new Date(iso + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
 const genLabel = n => n === 0 ? "Generate" : n === 1 ? "Generated" : `${n}× generated`;
@@ -39,7 +40,7 @@ function certificates(){
   maker ??= new Promise((ok, fail) => {
     const tag = document.createElement("script");
     tag.src = new URL("../../vendor/jspdf.umd.min.js", import.meta.url).href;
-    tag.onload = () => import("./certpdf.js").then(m => ok(m.certificatePDF), fail);
+    tag.onload = () => import("../../certificate/certpdf.js").then(m => ok(m.certificatePDF), fail);
     tag.onerror = () => fail(new Error("Couldn't load the PDF maker."));
     document.head.append(tag);
   }).catch(err => { maker = null; throw err; });

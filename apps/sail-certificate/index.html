@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>SaIL certificate</title>
+<link rel="icon" href="../../assets/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="../../assets/favicon-32.png">
+<link rel="apple-touch-icon" href="../../assets/apple-touch-icon.png">
+<link rel="stylesheet" href="../../css/base.css">
+<link rel="stylesheet" href="sail-certificate.css">
+<script src="../../js/config.js"></script>
+<script src="../../js/vendor/jspdf.umd.min.js"></script>
+</head>
+<!-- The SaIL certificate app (the user's design, 2026-12-02), opened from
+     an Apps card: one certificate made by hand - name, course, date and,
+     optionally, custom details (bold, bullets) - with a live preview,
+     downloaded as a PDF. Built on the flyer generator's plan
+     (SaIL-FlyerGen-Multi): the form on the left, the preview on the right.
+     The certificate is the one the Tickets Certificates pop-up makes
+     (js/certificate/certpdf.js), so the two never drift apart.
+
+     Opens for anyone signed in to SaIL Away - no site or role check (the
+     user's call: it needn't be secure between staff). Nothing is saved
+     anywhere; the certificate is made in the browser. -->
+<body class="pub">
+
+<div class="banner"><img src="../../assets/sail-centre-logo.png" alt="SaIL Centre"></div>
+
+<div class="app">
+  <div class="bar">
+    <span class="pubtitle">SaIL certificate</span>
+    <span class="spacer"></span>
+    <span class="sc-who" id="sc-who"></span>
+  </div>
+
+  <!-- Shown until a signed-in session is found. -->
+  <div class="sc-gate" id="sc-gate">
+    <p class="sc-gatetitle">Sign in to SaIL Away first</p>
+    <p>This app is for SaIL Away accounts. Sign in there, then come back to this tab - it opens by itself.</p>
+    <a class="sbtn primary" href="../../" target="_blank" rel="noopener">Sign in to SaIL Away</a>
+  </div>
+
+  <div class="sc" id="sc" hidden>
+    <form class="sc-form" id="sc-form" autocomplete="off">
+      <div class="fblock">
+        <label class="flabel" for="sc-name">Name</label>
+        <input class="ed" id="sc-name" maxlength="120" placeholder="Jane O'Brien-Smith">
+      </div>
+      <div class="fblock">
+        <label class="flabel" for="sc-course">Course</label>
+        <input class="ed" id="sc-course" maxlength="160" placeholder="Paediatric Immediate Life Support">
+      </div>
+      <div class="fblock">
+        <label class="flabel" for="sc-date">Date</label>
+        <input class="ed" id="sc-date" type="date">
+      </div>
+      <div class="fblock">
+        <label class="sc-chk"><input type="checkbox" id="sc-more" aria-controls="sc-detailsbox"> Add custom details</label>
+        <div class="sc-detailsbox" id="sc-detailsbox" hidden>
+          <div class="sc-tools" role="toolbar" aria-label="Formatting">
+            <button type="button" class="sbtn sm" data-cmd="bold" aria-pressed="false"><b>B</b><span class="sr">Bold</span></button>
+            <button type="button" class="sbtn sm" data-cmd="insertUnorderedList" aria-pressed="false">• List</button>
+          </div>
+          <div class="ed sc-rich" id="sc-details" contenteditable="true" role="textbox" aria-multiline="true"
+            aria-label="Custom details" data-placeholder="Skills completed, for example"></div>
+          <p class="sc-note" id="sc-fit">Goes on the right of the certificate, and shrinks to fit.</p>
+        </div>
+      </div>
+      <p class="sc-status" id="sc-status" role="status"></p>
+      <div class="sc-actions">
+        <button type="submit" class="sbtn primary" id="sc-dl">Download PDF</button>
+      </div>
+    </form>
+
+    <section class="sc-preview" aria-label="Preview">
+      <div class="sc-paper"><canvas id="sc-canvas" width="2000" role="img" aria-label="Certificate preview"></canvas></div>
+    </section>
+  </div>
+</div>
+
+<script type="module">
+import { pb } from "../../js/core/pb.js";
+import { certificatePDF, certificateCanvas } from "../../js/certificate/certpdf.js";
+import { fileName, download } from "../../js/certificate/save.js";
+
+const $ = id => document.getElementById(id);
+const FIT_NOTE = "Goes on the right of the certificate, and shrinks to fit.";
+const signedIn = pb.authStore.isValid;
+
+const today = new Date();
+$("sc-date").value = new Date(today - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+
+let gen = 0, timer = null;
+
+// The certificate as typed - one person, exactly as entered.
+const person = () => ({ name: $("sc-name").value.trim(), course: $("sc-course").value.trim(), date: $("sc-date").value,
+  details: $("sc-more").checked ? readDetails($("sc-details")) : [] });
+
+// The details box as lines for the certificate: [{ bullet, runs: [{ text, bold }] }].
+// Each line of the box is a line; list items are bullets; <b>/<strong> (or a
+// bold weight) is bold. Anything else is plain text.
+function readDetails(root){
+  const items = [];
+  let cur = null;
+  const start = bullet => { cur = { bullet, runs: [] }; items.push(cur); };
+  (function walk(node, bold){
+    for(const n of node.childNodes){
+      if(n.nodeType === Node.TEXT_NODE){
+        if(!cur) start(false);
+        cur.runs.push({ text: n.nodeValue.replace(/\s+/g, " "), bold });
+        continue;
+      }
+      if(n.nodeType !== Node.ELEMENT_NODE) continue;
+      const tag = n.tagName, w = n.style?.fontWeight || "";
+      const b = bold || tag === "B" || tag === "STRONG" || w === "bold" || Number(w) >= 600;
+      if(tag === "BR"){ cur = null; continue; }
+      if(tag === "LI"){ start(true); walk(n, b); cur = null; continue; }
+      if(tag === "UL" || tag === "OL" || tag === "DIV" || tag === "P"){ cur = null; walk(n, b); cur = null; continue; }
+      walk(n, b);
+    }
+  })(root, false);
+  return items.map(i => ({ bullet: i.bullet, runs: i.runs.filter(r => r.text) }))
+    .filter(i => i.runs.some(r => r.text.trim()));
+}
+
+async function preview(){
+  const p = person(), my = ++gen;
+  // Placeholders until each field is filled in.
+  const shown = { name: p.name || "Name", course: p.course || "Course", date: p.date || $("sc-date").defaultValue || new Date().toISOString().slice(0, 10) };
+  $("sc-status").textContent = "";
+  try{
+    // Drawn off-screen, then swapped in, so typing never shows a half-drawn page.
+    const off = document.createElement("canvas");
+    off.width = $("sc-canvas").width;
+    const { fits } = await certificateCanvas(off, { ...shown, details: p.details });
+    if(my !== gen) return;
+    $("sc-fit").textContent = fits ? FIT_NOTE : "Too long to fit - the end is cut off. Shorten the details.";
+    $("sc-fit").classList.toggle("warn", !fits);
+    const c = $("sc-canvas");
+    c.height = off.height;
+    c.getContext("2d").drawImage(off, 0, 0);
+    c.setAttribute("aria-label", `Certificate preview: ${shown.name}, ${shown.course}`);
+  }catch(err){
+    $("sc-status").textContent = `Couldn't draw the preview: ${err.message || err}`;
+  }
+}
+const later = () => { clearTimeout(timer); timer = setTimeout(preview, 350); };
+for(const id of ["sc-name", "sc-course", "sc-date", "sc-details"]) $(id).addEventListener("input", later);
+
+// Custom details: the tick shows the box; Bold and List act on the selection
+// (and show whether they're on where the cursor is). Pasting brings plain
+// text only, so nothing odd comes in from Word or a web page.
+$("sc-more").addEventListener("change", () => {
+  $("sc-detailsbox").hidden = !$("sc-more").checked;
+  if($("sc-more").checked) $("sc-details").focus();
+  later();
+});
+document.execCommand("styleWithCSS", false, false);
+const toolState = () => document.querySelectorAll(".sc-tools [data-cmd]").forEach(b =>
+  b.setAttribute("aria-pressed", String(document.queryCommandState(b.dataset.cmd))));
+document.querySelector(".sc-tools").addEventListener("mousedown", e => e.preventDefault());   // keep the selection
+document.querySelector(".sc-tools").addEventListener("click", e => {
+  const b = e.target.closest("[data-cmd]"); if(!b) return;
+  $("sc-details").focus();
+  document.execCommand(b.dataset.cmd, false, null);
+  toolState(); later();
+});
+$("sc-details").addEventListener("keydown", e => {
+  if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b"){ e.preventDefault(); document.execCommand("bold"); toolState(); later(); }
+});
+document.addEventListener("selectionchange", () => { if(document.activeElement === $("sc-details")) toolState(); });
+$("sc-details").addEventListener("paste", e => {
+  e.preventDefault();
+  document.execCommand("insertText", false, e.clipboardData.getData("text/plain"));
+});
+
+$("sc-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const p = person();
+  const why = !p.name ? "Add the name." : !p.course ? "Add the course." : !p.date ? "Add the date." : "";
+  if(why){ $("sc-status").textContent = why; return; }
+  const doc = await certificatePDF([p]);
+  download(doc.output("blob"), fileName(`Certificate - ${p.name}`) + ".pdf");
+  $("sc-status").textContent = "Certificate downloaded.";
+});
+
+// ---- the gate: a SaIL Away sign-in ----
+if(signedIn){
+  $("sc-gate").hidden = true;
+  $("sc").hidden = false;
+  $("sc-who").textContent = pb.authStore.record?.name || "";
+  preview();
+} else {
+  // Signed in on the board in another tab: open up on coming back here.
+  const check = () => { if(document.visibilityState === "visible") location.reload(); };
+  addEventListener("focus", check);
+  document.addEventListener("visibilitychange", check);
+}
+</script>
+</body>
+</html>
