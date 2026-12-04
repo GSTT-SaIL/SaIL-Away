@@ -47,7 +47,8 @@
 #backdrop .ebf .dbody{padding:14px;display:flex;flex-direction:column;gap:14px}
 
 /* Image picker: 2:1 tiles, the chosen one ringed in the accent with a tick. */
-#backdrop .ebf .imgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;padding:6px;margin:-6px}
+#backdrop .ebf .imgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;padding:6px;margin:-6px;
+  grid-auto-rows:max-content;max-height:300px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}  /* the photo library keeps growing: about three rows, then scroll */
 #backdrop .ebf .imgs.bad{outline:1.5px solid var(--danger);outline-offset:2px;border-radius:var(--r);box-shadow:none}
 #backdrop .ebf .imgs label{position:relative;display:block;border-radius:var(--r);cursor:pointer}
 #backdrop .ebf .imgs input{position:absolute;opacity:0;pointer-events:none}
