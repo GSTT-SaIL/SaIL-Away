@@ -26,9 +26,10 @@ const KINDS = {
 };
 const TICKET_NAME_MAX = 50;
 const STANDARD_PRICE = 150;
-// The rows a new form starts with, and the names offered as you type.
+// The rows a new form starts with - GSTT staff only (the user's call,
+// 2026-12-04: a public ticket is added by hand) - and the names offered as
+// you type.
 const START_TICKETS = [
-  { kind: "public", name: "Non-GSTT (External)", price: STANDARD_PRICE, places: 18 },
   { kind: "staff",  name: "GSTT Staff", places: 6 },
 ];
 const SUGGESTED_NAMES = ["Non-GSTT (External)", "GSTT Staff", "GSTT Staff - Medical", "GSTT Staff - Nursing", "GSTT Staff - AHP"];
