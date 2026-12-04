@@ -5,7 +5,7 @@
    are made by pb_hooks/eventbrite_create.pb.js with the site's own token.
 
    The form as the team shaped it: in person / online, title, summary, about
-   this course, a main image (a public photo from the shared SaIL photo
+   this course, a main image (a photo from the shared SaIL photo
    library, or your own), tickets (any name; a kind - public, staff or direct link - sets the rest),
    and one card per date. Live checks block or warn. "Check what would be
    sent" is a dry run - every call built, nothing sent. Admins and the
@@ -36,16 +36,16 @@ const SUGGESTED_NAMES = ["Non-GSTT (External)", "GSTT Staff", "GSTT Staff - Medi
 const SALES_CLOSE_DAYS = 1;
 
 // Main images come from the shared SaIL photo library
-// (https://github.com/GSTT-SaIL/Photos): add photos there, not here. Only
-// photos marked "public" are offered, since Eventbrite listings are public.
-// Each photo's library id is its key, so the server uploads it to a site's
-// Eventbrite once and reuses it after that.
+// (https://github.com/GSTT-SaIL/Photos): add photos there, not here. Every
+// photo not retired is offered, "internal" ones included (the user's call,
+// 2026-12-04). Each photo's library id is its key, so the server uploads it
+// to a site's Eventbrite once and reuses it after that.
 const PHOTO_LIBRARY = "https://gstt-sail.github.io/Photos/";
 let libraryLoad = null;
 function loadLibrary(){
   libraryLoad ||= fetch(PHOTO_LIBRARY + "photos.json")
     .then(r => { if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
-    .then(d => d.photos.filter(p => !p.retired && p.usage === "public").map(p => ({
+    .then(d => d.photos.filter(p => !p.retired).map(p => ({
       key: p.id, thumb: PHOTO_LIBRARY + p.thumb, full: PHOTO_LIBRARY + p.src,
       name: p.alt || p.id, w: p.width, h: p.height })))
     .catch(err => { libraryLoad = null; throw err; });
