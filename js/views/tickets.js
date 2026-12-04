@@ -209,21 +209,21 @@ async function loadAttendees(ev, body, isCurrent){
 }
 
 function attendeesHTML(list){
-  const live = list.filter(a=>!a.cancelled);
+  // Grouped by the ticket each person bought, then by name (the user's
+  // call, 2026-12-04: the Ticket column always shows).
+  const byText = (x, y) => (x||"").localeCompare(y||"", "en-GB", { sensitivity:"base" });
+  const live = list.filter(a=>!a.cancelled).sort((a,b)=>byText(a.ticket, b.ticket) || byText(a.name, b.name));
   if(!live.length) return `<p class="tknote">No one has signed up yet.</p>`;
 
-  // The ticket column only earns its place when there's more than one
-  // ticket type to tell apart - otherwise it's the same word all the way down.
-  const many = new Set(live.map(a=>a.ticket)).size > 1;
   const inCount = live.filter(a=>a.checkedIn).length;
 
   return `<p class="tksum">${live.length} signed up${inCount ? ` · ${inCount} checked in` : ""}</p>
     <table class="tkatt">
-      <thead><tr><th>Name</th><th>Email</th>${many?"<th>Ticket</th>":""}<th>Status</th></tr></thead>
+      <thead><tr><th>Ticket</th><th>Name</th><th>Email</th><th>Status</th></tr></thead>
       <tbody>${live.map(a=>`<tr>
+        <td>${esc(a.ticket||"—")}</td>
         <td class="nm">${esc(a.name)}</td>
         <td>${a.email ? `<a href="mailto:${esc(a.email)}">${esc(a.email)}</a>` : "—"}</td>
-        ${many ? `<td>${esc(a.ticket||"—")}</td>` : ""}
         <td>${a.checkedIn ? `<span class="in">Checked in</span>` : esc(a.status||"—")}</td>
       </tr>`).join("")}</tbody>
     </table>`;
