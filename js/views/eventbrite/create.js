@@ -5,8 +5,8 @@
    are made by pb_hooks/eventbrite_create.pb.js with the site's own token.
 
    The form as the team shaped it: in person / online, title, summary, about
-   this course, a main image (the 10 backgrounds in assets/eventbrite/, or
-   your own), tickets (any name; a kind - public, staff or direct link - sets the rest),
+   this course, a main image (a public photo from the shared SaIL photo
+   library, or your own), tickets (any name; a kind - public, staff or direct link - sets the rest),
    and one card per date. Live checks block or warn. "Check what would be
    sent" is a dry run - every call built, nothing sent. Admins and the
    site's editors (the server checks). */
@@ -33,9 +33,24 @@ const START_TICKETS = [
   { kind: "staff",  name: "GSTT Staff", places: 6 },
 ];
 const SUGGESTED_NAMES = ["Non-GSTT (External)", "GSTT Staff", "GSTT Staff - Medical", "GSTT Staff - Nursing", "GSTT Staff - AHP"];
-const IMAGES = Array.from({ length: 10 }, (_, i) => ({ key: `bg${i + 1}`, thumb: `assets/eventbrite/${i + 1}.jpg`,
-  full: `assets/eventbrite/full/${i + 1}.jpg`, name: `Background ${i + 1}` }));
 const SALES_CLOSE_DAYS = 1;
+
+// Main images come from the shared SaIL photo library
+// (https://github.com/GSTT-SaIL/Photos): add photos there, not here. Only
+// photos marked "public" are offered, since Eventbrite listings are public.
+// Each photo's library id is its key, so the server uploads it to a site's
+// Eventbrite once and reuses it after that.
+const PHOTO_LIBRARY = "https://gstt-sail.github.io/Photos/";
+let libraryLoad = null;
+function loadLibrary(){
+  libraryLoad ||= fetch(PHOTO_LIBRARY + "photos.json")
+    .then(r => { if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then(d => d.photos.filter(p => !p.retired && p.usage === "public").map(p => ({
+      key: p.id, thumb: PHOTO_LIBRARY + p.thumb, full: PHOTO_LIBRARY + p.src,
+      name: p.alt || p.id, w: p.width, h: p.height })))
+    .catch(err => { libraryLoad = null; throw err; });
+  return libraryLoad;
+}
 
 // ---- UK time -> the UTC Eventbrite wants (done here: the server has no time zones) ----
 function londonOffset(ms){
@@ -72,8 +87,10 @@ async function build(body, isCurrent, touched, finished){
   const vname = id => (venues.find(v => String(v.id) === String(id)) || {}).name || id;
   let info = { ready: false, images: {} };
   body.innerHTML = `<p class="loading">Loading&hellip;</p>`;
+  const library = loadLibrary().catch(() => null);
   try{ info = await pb.send("/api/eventbrite/create-info?site=" + encodeURIComponent(siteId), { requestKey: null }); }
   catch(err){ if(isCurrent()) body.innerHTML = `<p class="loading">${esc(err?.data?.error || err.message || err)}</p>`; return; }
+  const photos = await library, IMAGES = photos || [], libraryFailed = !photos;
   if(!isCurrent()) return;
 
   const first = (() => { const d = new Date(); d.setDate(d.getDate() + 14); while([0, 6].includes(d.getDay())) d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10); })();
@@ -102,6 +119,7 @@ async function build(body, isCurrent, touched, finished){
         <textarea class="ed" id="eb-about" rows="6"></textarea></div>
       <div class="fblock"><span class="flabel">Main image</span>
         <p class="fhelp">Shown at the top of the page and as the thumbnail in search. Previews are cropped to Eventbrite's 2:1 shape.</p>
+        ${libraryFailed ? `<p class="fhelp">Couldn't load the photo library. Check your connection, or upload your own image.</p>` : ""}
         <div class="imgs" id="eb-imgs" role="radiogroup" aria-label="Main image"></div>
         <div class="imgup"><button type="button" class="sbtn" id="eb-upbtn">Upload your own</button>
           <input type="file" id="eb-upload" accept="image/jpeg,image/png" hidden>
@@ -137,7 +155,6 @@ async function build(body, isCurrent, touched, finished){
 
   const f = body.querySelector("form"), $ = sel => body.querySelector(sel);
   let upload = null;       // { name, url, w, h, size, file }
-  const sizes = {};        // library key -> { w, h }
 
   // ---- images ----
   const tile = (im, checked) => `<label><input type="radio" name="eb-img" value="${esc(im.key)}" ${checked ? "checked" : ""} aria-label="${esc(im.name)}">
@@ -151,12 +168,6 @@ async function build(body, isCurrent, touched, finished){
     const url = URL.createObjectURL(file), probe = new Image();
     probe.onload = () => { upload = { name: file.name, url, w: probe.naturalWidth, h: probe.naturalHeight, size: file.size, file }; renderImages("own"); update(); };
     probe.src = url;
-  });
-  const sizeOf = key => sizes[key] || new Promise(res => {
-    const im = IMAGES.find(x => x.key === key), probe = new Image();
-    probe.onload = () => res(sizes[key] = { w: probe.naturalWidth, h: probe.naturalHeight });
-    probe.onerror = () => res({ w: 0, h: 0 });
-    probe.src = im.full;
   });
 
   // ---- dates ----
@@ -341,7 +352,7 @@ async function build(body, isCurrent, touched, finished){
     const name = pick === "own" ? upload.name : lib.name;
     if(dry) return { key: pick === "own" ? "" : pick, name };
     const blob = pick === "own" ? upload.file : await fetch(lib.full).then(r => r.blob());
-    const { w, h } = pick === "own" ? upload : await sizeOf(pick);
+    const { w, h } = pick === "own" ? upload : lib;
     const slot = await pb.send("/api/eventbrite/upload-slot?site=" + encodeURIComponent(siteId), { method: "POST", requestKey: null });
     const form = new FormData();
     Object.entries(slot.upload_data || {}).forEach(([k, v]) => form.append(k, v));
