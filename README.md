@@ -116,7 +116,10 @@ tab; add it to
 `tools/seed.mjs` too. (`apps/` is published as a whole by
 `.github/workflows/pages.yml`, so a new app needs nothing added there.)
 Pages that belong to a board feature (`form.html`,
-`availability.html`, `public/courses/`) aren't apps.
+`availability.html`, `public/courses/`) aren't apps - though an Apps card
+can point at one: SaIL has a **Room availability** card for
+`availability.html?site=sail` while it pilots without the Timetable (the
+user's call, 2026-12-08; delete the card when it's no longer needed).
 
 - **`apps/sail-certificate/`** - one SaIL course certificate made by hand,
   with optional custom details (bold, bullets), as a PDF. A plain public
