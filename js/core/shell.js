@@ -28,6 +28,9 @@
               from the old site; then as for periodChanged. Views without
               it get periodChanged() instead.
      reset()  sign-out: drop anything user-specific, from memory and page
+     live     the tables it loads itself, and liveChanged(shown): one of
+              them changed (core/live.js) - reload quietly if shown, else
+              load afresh when next shown
 
    Views don't import each other; shared things live in core/ (data.js for
    booking data, `ui` below for UI state). */
@@ -35,6 +38,7 @@ import { pb } from "./pb.js";
 import { loadAll, clearData } from "./data.js";
 import { mondayOf, parseISO } from "./util.js";
 import { tell } from "./dialog.js";
+import { startLive, stopLive } from "./live.js";
 import { makePicker } from "./picker.js";
 import { loadPrefs, clearPrefs, pref, setPref } from "./prefs.js";
 import { period, setPeriod, initialYear, fyOfISO, fyLabel, CURRENT_FY, defaultISO } from "./period.js";
@@ -135,6 +139,7 @@ function setEditing(on){
 // person to sign in on this browser mustn't inherit the last one's data.
 // Anything new that holds user data must be cleared by its view's reset().
 function signOut(){
+  stopLive();
   pb.authStore.clear();
   ready = false;            // no views opened from the address until signed in again
   setEditing(false);
@@ -219,6 +224,21 @@ async function boot(){
   // A view that loads lazily (Tickets) may be the one on show - e.g. after
   // signing out on it and back in - so give it the chance to load now.
   current?.show?.();
+  startLive({ reload: liveReload });
+}
+
+// Live data (core/live.js): some tables changed. The shared data again if
+// it uses them, then each view that loads one of them itself.
+async function liveReload(tables, core){
+  if(core){
+    try{ await loadAll(); }
+    catch(err){
+      if(err && (err.status === 401 || err.status === 403)){ reportSaveError(err); return; }
+      throw err;
+    }
+    rerender();
+  }
+  views.forEach(v=>{ if(v.live?.some(t=>tables.has(t))) v.liveChanged?.(v === current); });
 }
 
 /* ------------------------- financial year ---------------------------- */

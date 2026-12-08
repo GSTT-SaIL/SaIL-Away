@@ -34,6 +34,8 @@ jobs:
           cp index.html availability.html form.html styleguide.html 404.html _site/
           cp -r css js assets public apps _site/
           touch _site/.nojekyll
+          # This deploy's version: open boards compare it and offer a reload (js/core/live.js).
+          echo "{\"v\":\"$GITHUB_SHA\"}" > _site/version.json
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

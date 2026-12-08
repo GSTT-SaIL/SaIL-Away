@@ -40,11 +40,11 @@ const forMyRole = a => a.roles.includes(me().role);
 const writableSites = () => me().role === "admin" ? site.list.filter(s => !s.all)
   : site.list.filter(s => !s.all && (me().sites || []).includes(s.id));
 
-async function load(){
+async function load(quiet){
   if(loading) return loading;
   const g = gen;
   loading = (async () => {
-    $("app-cards").innerHTML = `<div class="empty">Loading&hellip;</div>`;
+    if(!quiet) $("app-cards").innerHTML = `<div class="empty">Loading&hellip;</div>`;
     try{
       const recs = await pb.collection("apps").getFullList({ sort: "sort,title", requestKey: null,
         filter: pb.filter("sites.id ?= {:s}", { s: site.current?.id || "" }) });
@@ -61,6 +61,7 @@ async function load(){
     }catch(err){
       if(g !== gen) return;
       console.error(err);
+      if(quiet) return;                 // a live reload: keep what's on show
       $("app-cards").innerHTML = `<div class="empty">Could not load apps (${esc(err.message || err)}).</div>`;
     }finally{ loading = null; }
   })();
@@ -238,6 +239,14 @@ export default {
   },
   render,
   async show(){ if(!loaded) await load(); },
+  // Live data (core/live.js): reload quietly while on show, else load
+  // afresh next time it's shown.
+  live: ["apps"],
+  liveChanged(shown){
+    if(!loaded) return;
+    if(shown) load(true);
+    else { gen++; loaded = false; loading = null; }
+  },
   count: () => countText,
   periodChanged(){ /* apps aren't by year */ },
   siteChanged(){ forget(); },

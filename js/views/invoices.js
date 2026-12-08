@@ -68,11 +68,11 @@ const yearFilter = () => {
 };
 
 /* -------------------------------- data ---------------------------------- */
-async function load(){
+async function load(quiet){
   if(loading) return loading;
   const g = gen;
   loading = (async () => {
-    $("inv-rows").innerHTML = `<div class="empty">Loading&hellip;</div>`;
+    if(!quiet) $("inv-rows").innerHTML = `<div class="empty">Loading&hellip;</div>`;
     try{
       const [types, invoices, prices] = await Promise.all([
         // The site on show (core/site.js): its types, its year's quotes and
@@ -90,6 +90,7 @@ async function load(){
     }catch(err){
       if(g !== gen) return;
       console.error(err);
+      if(quiet) return;                 // a live reload: keep what's on show
       $("inv-rows").innerHTML = `<div class="empty">Could not load invoices (${esc(err.message || err)}).</div>`;
     }finally{ loading = null; }
   })();
@@ -293,6 +294,14 @@ export default {
   },
   render,
   count: () => countText,
+  // Live data (core/live.js): reload quietly while on show, else load
+  // afresh next time it's shown.
+  live: ["invoices", "invoice_types", "price_list"],
+  liveChanged(shown){
+    if(!loaded) return;
+    if(shown) load(true);
+    else { gen++; loaded = false; loading = null; }
+  },
   toggleAll(){
     if(open.size) open.clear(); else TYPES.forEach(t => open.add(t.id));
     syncToggleLabel(); render();

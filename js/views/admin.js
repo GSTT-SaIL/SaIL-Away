@@ -40,10 +40,10 @@ function reason(err){
   return f ? `${f[0].replace(/^./, c => c.toUpperCase())}: ${f[1].message}` : (err?.data?.message || err?.message || String(err));
 }
 
-async function load(){
+async function load(quiet){
   if(loading) return loading;
   loading = (async () => {
-    $("admin-rows").innerHTML = `<div class="empty">Loading&hellip;</div>`;
+    if(!quiet) $("admin-rows").innerHTML = `<div class="empty">Loading&hellip;</div>`;
     try{
       const [users, sites] = await Promise.all([
         pb.collection("users").getFullList({ sort: "name", requestKey: null }),
@@ -55,6 +55,7 @@ async function load(){
       render(); updateCount();
     }catch(err){
       console.error(err);
+      if(quiet) return;                 // a live reload: keep what's on show
       $("admin-rows").innerHTML = `<div class="empty">Could not load the Admin page (${esc(reason(err))}).</div>`;
     }finally{ loading = null; }
   })();
@@ -384,6 +385,14 @@ export default {
   async show(){
     syncToggleLabel();
     if(!loaded) await load();
+  },
+  // Live data (core/live.js): reload quietly while on show, else load
+  // afresh next time it's shown.
+  live: ["profiles", "sites"],
+  liveChanged(shown){
+    if(!loaded) return;
+    if(shown) load(true);
+    else { loaded = false; loading = null; }
   },
   count: () => countText,
   toggleAll(){

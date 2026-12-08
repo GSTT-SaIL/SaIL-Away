@@ -58,11 +58,11 @@ function status(f){
 }
 
 /* -------------------------------- data ---------------------------------- */
-async function load(){
+async function load(quiet){
   if(loading) return loading;
   const g = gen;
   loading = (async () => {
-    $("form-rows").innerHTML = `<div class="empty">Loading&hellip;</div>`;
+    if(!quiet) $("form-rows").innerHTML = `<div class="empty">Loading&hellip;</div>`;
     try{
       const { from, to } = periodStamps();
       const [groups, sets, forms, responses] = await Promise.all([
@@ -87,6 +87,7 @@ async function load(){
     }catch(err){
       if(g !== gen) return;
       console.error(err);
+      if(quiet) return;                 // a live reload: keep what's on show
       $("form-rows").innerHTML = `<div class="empty">Could not load forms (${esc(err.message || err)}).</div>`;
     }finally{ loading = null; }
   })();
@@ -719,6 +720,14 @@ export default {
   render,
   count: () => countText,
   toggleAll,
+  // Live data (core/live.js): reload quietly while on show, else load
+  // afresh next time it's shown.
+  live: ["forms", "form_sets", "form_groups", "form_responses"],
+  liveChanged(shown){
+    if(!loaded) return;
+    if(shown) load(true);
+    else { gen++; loaded = false; loading = null; }
+  },
   // Another year: response counts change; the next show() reloads.
   periodChanged(){ gen++; loaded = false; loading = null; countText = ""; clear(COUNTS); },
   // Another site: drop all of the old one's forms; the next show() loads.

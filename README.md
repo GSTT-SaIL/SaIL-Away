@@ -36,6 +36,15 @@ docs/DESIGN.md                  how it looks, and every design decision
 - **The `api` Edge Function** holds anything that needs a secret or must be
   public: Eventbrite (tokens stay server-side), the public availability page,
   public forms, and the staff course list.
+- **An open board keeps itself up to date** (`js/core/live.js`). It listens
+  to its tables over Supabase Realtime (switched on per table in
+  `supabase/migrations/20261204000000_realtime.sql` - add a new table
+  there, and in `TABLES` in live.js), and reloads what changed: the shared
+  data, then any view whose `live` lists the table. It waits while someone
+  is typing, has a pop-up open or is dragging. Coming back to the tab after
+  a minute away, or back online, reloads everything; a new day reloads the
+  page. Each deploy writes `version.json`; an open board that sees a new
+  one offers a Reload. Eventbrite data isn't live - Tickets has Refresh.
 
 ## Accounts and settings
 

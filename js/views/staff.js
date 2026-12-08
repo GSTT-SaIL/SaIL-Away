@@ -37,11 +37,11 @@ const when = l => l.start === l.end ? shortDate(l.start) : `${shortDate(l.start)
 const howLong = l => l.from ? `${esc(l.from)}&ndash;${esc(l.to)}` : `${days(l)} day${days(l) === 1 ? "" : "s"}`;
 
 /* -------------------------------- data ---------------------------------- */
-async function load(){
+async function load(quiet){
   if(loading) return loading;
   const g = gen;
   loading = (async () => {
-    $("staff-rows").innerHTML = `<div class="empty">Loading&hellip;</div>`;
+    if(!quiet) $("staff-rows").innerHTML = `<div class="empty">Loading&hellip;</div>`;
     try{
       const [people, leave] = await Promise.all([
         pb.collection("staff").getFullList({ sort: "name", filter: siteFilter(), requestKey: null }),
@@ -60,6 +60,7 @@ async function load(){
     }catch(err){
       if(g !== gen) return;
       console.error(err);
+      if(quiet) return;                 // a live reload: keep what's on show
       $("staff-rows").innerHTML = `<div class="empty">Could not load staff (${esc(err.message || err)}).</div>`;
     }finally{ loading = null; }
   })();
@@ -242,6 +243,14 @@ export default {
   async show(){
     syncToggleLabel();
     if(!loaded) await load();
+  },
+  // Live data (core/live.js): reload quietly while on show, else load
+  // afresh next time it's shown.
+  live: ["leave", "profiles"],
+  liveChanged(shown){
+    if(!loaded) return;
+    if(shown) load(true);
+    else { gen++; loaded = false; loading = null; }
   },
   count: () => countText,
   toggleAll(){

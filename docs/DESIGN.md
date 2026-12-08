@@ -268,6 +268,14 @@ Never `confirm()`/`alert()`. Message, then Cancel (`.sbtn`) and the action
 Empty: `.empty`, centred, `--fg-2`. Problems: a `--warn-bg` box with the
 title in `--warn` and a list. "Unsaved changes": `--warn` text.
 
+### Update bar - `.updatebar` (base.css)
+
+When a new version has been deployed, an open board shows a white pill at
+the bottom centre - "SaIL Away has been updated." and a small primary
+**Reload** - floating over everything (`--shadow-pop`), until it's used
+(js/core/live.js; the user's call, 2026-12-04). One message, no close
+button: reloading is the only way to get the new version.
+
 ### Spinner - `.spinner` (base.css)
 
 For anything fetched live that takes a moment - Eventbrite events and

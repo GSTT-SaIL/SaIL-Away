@@ -262,6 +262,15 @@ body.no-edit #edit-toggle{display:none!important}
 @keyframes spin{to{transform:rotate(360deg)}}
 .loading{display:flex;align-items:center;gap:10px;color:var(--fg-2)}
 
+/* ---------- update bar ----------
+   A new version has been deployed (js/core/live.js, 2026-12-04): a white
+   pill floating at the bottom centre, over everything, with Reload. */
+.updatebar{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:1000;
+  display:flex;align-items:center;gap:12px;padding:6px 6px 6px 16px;max-width:calc(100vw - 32px);
+  background:var(--bg);border-radius:var(--r-pill);box-shadow:var(--shadow-pop);
+  font-size:var(--t-m);color:var(--fg)}
+.updatebar.inline{position:static;transform:none;display:inline-flex}
+
 /* ---------- panes ---------- */
 .pane{flex:1;min-height:0;overflow:auto;display:none}
 .pane.on{display:block}

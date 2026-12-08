@@ -183,7 +183,7 @@ const KINDS = {
 };
 const ROTA = { people: [], bookings: [], loaded: false, loading: null, gen: 0 };
 
-async function loadRota(){
+async function loadRota(quiet){
   if(ROTA.loading) return ROTA.loading;
   const g = ROTA.gen;
   ROTA.loading = (async () => {
@@ -219,6 +219,7 @@ async function loadRota(){
     }catch(err){
       if(g !== ROTA.gen) return;
       console.error(err);
+      if(quiet) return;                 // a live reload: keep what's on show
       $("ro").innerHTML = `<div class="empty">Could not load the rota (${esc(err.message || err)}).</div>`;
     }finally{ ROTA.loading = null; }
   })();
@@ -332,6 +333,14 @@ export const rota = {
     });
   },
   render: renderRota,
+  // Live data (core/live.js): leave and people; allocations come with the
+  // shared session data.
+  live: ["leave", "profiles"],
+  liveChanged(shown){
+    if(!ROTA.loaded) return;
+    if(shown) loadRota(true);
+    else { ROTA.gen++; ROTA.loaded = false; ROTA.loading = null; }
+  },
   async show(){
     if(!ROTA.loaded){ $("ro").innerHTML = `<div class="empty">Loading&hellip;</div>`; delete drawn.ro; await loadRota(); }
     showGrid("ro");
