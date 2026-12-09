@@ -339,9 +339,10 @@ async function main() {
       sites: [sail.id, cssc.id], roles: ["admin"], sort: 3 },
     { title: "SaIL certificate", description: "Make a SaIL course certificate for one person, with optional custom details, as a PDF.",
       url: `${SITE_URL}/apps/sail-certificate/`, sites: [sail.id], roles: ["admin", "editor", "viewer"], sort: 4 },
-    // The public room grid, as an app while Timetable isn't in use (the user's pilot, 2026-12-08).
-    { title: "Room availability", description: "When each room is free or booked, week by week.",
-      url: `${SITE_URL}/availability.html?site=sail`, sites: [sail.id], roles: ["admin", "editor", "viewer"], sort: 5 },
+    // The public room grid from the Monday board, as an app while Timetable
+    // isn't in use (the user's pilot, 2026-12-08 / 2026-12-09).
+    { title: "Room availability", description: "When each SaIL room is booked, by the day, from the Monday facilities board.",
+      url: `${SITE_URL}/availability.html?site=sail&source=monday`, sites: [sail.id], roles: ["admin", "editor", "viewer"], sort: 5 },
   ]);
   console.log("apps: 6");
   console.log("Done.");

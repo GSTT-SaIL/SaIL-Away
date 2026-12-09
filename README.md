@@ -118,8 +118,14 @@ tab; add it to
 Pages that belong to a board feature (`form.html`,
 `availability.html`, `public/courses/`) aren't apps - though an Apps card
 can point at one: SaIL has a **Room availability** card for
-`availability.html?site=sail` while it pilots without the Timetable (the
-user's call, 2026-12-08; delete the card when it's no longer needed).
+`availability.html?site=sail&source=monday` while it pilots without the
+Timetable (the user's calls, 2026-12-08 and 2026-12-09). `source=monday`
+draws the grid from the site's Monday facilities board instead of its rooms
+(the api's `/availability/monday`, with `site_secrets.monday_token` and
+`monday_board`): every course's dates but the CANCELLED group's, only the
+rooms in `MONDAY_ROOMS`, whole days, no times; kept 5 minutes. When the
+pilot ends, delete the card, that route, the `source` option and the two
+columns (a new migration).
 
 - **`apps/sail-certificate/`** - one SaIL course certificate made by hand,
   with optional custom details (bold, bullets), as a PDF. A plain public

@@ -88,7 +88,7 @@ const strip = makeStrip({
 
 function render(){
   // Days after 31 March in the last week are greyed, as on the board.
-  paintGrid($("av"), { days: DAYS, rooms: ROOMS, bookings: BUSY, anon: true, outside: iso => iso > toISO(LAST_DAY) });
+  paintGrid($("av"), { days: DAYS, rooms: ROOMS, bookings: BUSY, anon: true, outside: iso => iso > toISO(LAST_DAY), times: !fromMonday });
   strip.go(THIS_WEEK, { smooth: false });
 }
 
@@ -122,8 +122,14 @@ $("this-week").addEventListener("click", () => strip.go(THIS_WEEK));
 
 // The site comes from the link (?site=<code>); without one, the server
 // shows the first site - links shared before sites existed still work.
-const siteCode = new URLSearchParams(location.search).get("site") || "";
-fetch(API+"/availability" + (siteCode ? "?site=" + encodeURIComponent(siteCode) : ""), { headers: { apikey: window.SUPABASE_KEY } })
+// &source=monday (temporary, 2026-12-09): the site's Monday facilities
+// board instead of the board's own rooms - each booked day all day, as
+// Monday has no times. The SaIL Apps card "Room availability" links here.
+const params = new URLSearchParams(location.search);
+const siteCode = params.get("site") || "";
+const fromMonday = params.get("source") === "monday";
+if(fromMonday) document.querySelector(".keynote").textContent = "Room use only, from the Monday facilities board. Bookings are shown by the day.";
+fetch(API + (fromMonday ? "/availability/monday" : "/availability") + (siteCode ? "?site=" + encodeURIComponent(siteCode) : ""), { headers: { apikey: window.SUPABASE_KEY } })
   .then(r=>{ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); })
   .then(d=>{ ROOMS = d.rooms||[]; BUSY = d.busy||[]; brand(d.site); render(); })
   .catch(err=>{

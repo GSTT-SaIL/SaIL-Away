@@ -4,6 +4,7 @@
 // Public (no sign-in - each is a deliberate hole, so it sends only what it
 // must, picked field by field):
 //   GET  /availability?site=<code>          rooms + when they're busy, nothing else
+//   GET  /availability/monday?site=<code>   the same, from the site's Monday board (temporary)
 //   GET  /forms/public/<code>               one form's questions
 //   POST /forms/public/<code>               one response, checked against the form
 //   GET  /public/courses/upcoming           the staff course list (X-Link: <token>)
@@ -80,7 +81,8 @@ async function siteWithSecrets(id: string) {
   const { data } = await db.from("sites").select("*, site_secrets(*)").eq("id", id).maybeSingle();
   if (!data) return null;
   const s = Array.isArray(data.site_secrets) ? data.site_secrets[0] : data.site_secrets;
-  return { ...data, token: s?.eventbrite_token || "", org: s?.eventbrite_org || "", staffCode: s?.eventbrite_staff_code || "" };
+  return { ...data, token: s?.eventbrite_token || "", org: s?.eventbrite_org || "", staffCode: s?.eventbrite_staff_code || "",
+    mondayToken: s?.monday_token || "", mondayBoard: s?.monday_board || "" };
 }
 
 /* ------------------------------------------------------------ Eventbrite */
@@ -697,6 +699,108 @@ async function availability(url: URL) {
   });
 }
 
+/* Room availability from Monday (temporary, the user's call, 2026-12-09:
+   SaIL pilots without the board's own rooms). The same answer as
+   /availability - rooms, and room/date/start/end only - read from the
+   site's Monday facilities board (site_secrets.monday_token and
+   monday_board): each course's dates (its subitems) with their Delivery
+   dates and SaIL Rooms, every group but CANCELLED. Monday has no times, so
+   each day is booked 08:00-18:00. Kept for 5 minutes, so visits don't each
+   cost Monday calls. Remove with the migration's columns when done. */
+const MONDAY = "https://api.monday.com/v2";
+// The rooms the page shows, of the board's SaIL Rooms (the user's call,
+// 2026-12-09); the rest are left out entirely.
+const MONDAY_ROOMS = ["Ward", "HF", "Sherman HF", "Sherman Studio", "Seminar"];
+const MONDAY_TTL = 5 * 60_000;
+async function monday(token: string, query: string, variables: Record<string, unknown> = {}) {
+  const res = await fetch(MONDAY, { method: "POST", signal: AbortSignal.timeout(20_000),
+    headers: { Authorization: token, "Content-Type": "application/json" }, body: JSON.stringify({ query, variables }) });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || body.errors?.length || body.error_message) {
+    throw new Error("Monday " + res.status + ": " + (body.errors?.[0]?.message || body.error_message || "HTTP " + res.status));
+  }
+  return body.data;
+}
+// A dropdown or status column's labels, in their order, from its settings.
+function labelsOf(col: any): string[] {
+  let st: any = col?.settings;
+  if (!st && col?.settings_str) { try { st = JSON.parse(col.settings_str); } catch { st = null; } }
+  const raw = st?.labels;
+  const list = Array.isArray(raw) ? raw : raw && typeof raw === "object" ? Object.values(raw) : [];
+  return list.filter((l: any) => l && !l.is_deactivated && !l.deactivated)
+    .map((l: any) => String(typeof l === "string" ? l : l.name ?? l.label ?? "").trim()).filter(Boolean);
+}
+
+async function availabilityMonday(url: URL) {
+  const code = (url.searchParams.get("site") || "").trim().toLowerCase();
+  const { data: s } = await db.from("sites").select("id").eq("code", code).maybeSingle();
+  const site = s ? await siteWithSecrets(s.id) : null;
+  if (!site) return json(404, { error: "No such site." });
+  if (!site.mondayToken || !/^[0-9]+$/.test(site.mondayBoard)) return json(503, { error: "This site's Monday board isn't set up." });
+  const key = "monday_availability_" + site.id;
+  const { data: cached } = await db.from("cache").select("value,expires").eq("key", key).maybeSingle();
+  if (cached && new Date(cached.expires).getTime() > Date.now()) return json(200, cached.value);
+
+  try {
+    // The courses (and which group each is in) with their dates; then the
+    // dates board's SaIL Rooms column, for every room in its order.
+    const FIELDS = `cursor items { group { title } subitems { board { id } column_values(ids: ["timeline", "dropdown"]) { id text } } }`;
+    const first = await monday(site.mondayToken,
+      `query ($b: [ID!]) { boards(ids: $b) { items_page(limit: 200) { ${FIELDS} } } }`, { b: [site.mondayBoard] });
+    let page = first.boards?.[0]?.items_page;
+    if (!page) throw new Error("Monday board not found");
+    const items: any[] = [...(page.items || [])];
+    for (let n = 0; page.cursor && n < 20; n++) {
+      page = (await monday(site.mondayToken, `query ($c: String!) { next_items_page(limit: 200, cursor: $c) { ${FIELDS} } }`, { c: page.cursor })).next_items_page;
+      items.push(...(page.items || []));
+    }
+    const subBoard = items.flatMap((i) => i.subitems || []).find((x) => x.board?.id)?.board?.id;
+    let rooms: string[] = [];
+    if (subBoard) {
+      const d = await monday(site.mondayToken, `query ($b: [ID!]) { boards(ids: $b) { columns(ids: ["dropdown"]) { settings_str } } }`, { b: [subBoard] });
+      rooms = labelsOf(d.boards?.[0]?.columns?.[0]).filter((r) => MONDAY_ROOMS.includes(r));
+    }
+
+    // The same window as /availability: 8 weeks back to 31 March at the end
+    // of next financial year.
+    const today = londonToday();
+    const [y, m] = today.split("-").map(Number);
+    const fy = m >= 4 ? y : y - 1;
+    const from = new Date(Date.now() - 63 * 86400000).toISOString().slice(0, 10);
+    const to = `${fy + 2}-03-31`;
+    const busy: { room: string; date: string; start: string; end: string }[] = [];
+    const seen = new Set<string>();
+    for (const item of items) {
+      if (/cancel/i.test(item.group?.title || "")) continue;
+      for (const sub of item.subitems || []) {
+        const val = (id: string) => String((sub.column_values || []).find((c: any) => c.id === id)?.text || "");
+        const dates = val("timeline").match(/\d{4}-\d{2}-\d{2}/g) || [];
+        const used = val("dropdown").split(",").map((r) => r.trim()).filter(Boolean);
+        if (!dates.length || !used.length) continue;
+        const start = dates[0], end = dates[dates.length - 1];
+        for (let d = new Date(start + "T12:00:00Z"); d.toISOString().slice(0, 10) <= end; d = new Date(d.getTime() + 86400000)) {
+          const iso = d.toISOString().slice(0, 10);
+          if (iso < from || iso > to) continue;
+          for (const room of used) {
+            if (!MONDAY_ROOMS.includes(room)) continue;
+            if (!rooms.includes(room)) rooms.push(room);
+            const k = room + "|" + iso;
+            if (seen.has(k)) continue;
+            seen.add(k);
+            busy.push({ room, date: iso, start: "08:00", end: "18:00" });
+          }
+        }
+      }
+    }
+    const data = { site: { name: site.name, full_name: site.full_name, colour: site.colour, logo: site.logo }, rooms, busy };
+    await db.from("cache").upsert({ key, value: data, expires: new Date(Date.now() + MONDAY_TTL).toISOString() });
+    return json(200, data);
+  } catch (err) {
+    console.error("Monday availability failed", String(err));
+    return json(502, { error: "Could not load room availability from Monday just now." });
+  }
+}
+
 /* ------------------------------------------------------------ public: forms */
 
 async function formByCode(code: string) {
@@ -869,6 +973,7 @@ Deno.serve(async (req) => {
   let r: RegExpMatchArray | null;
   try {
     if (m === "GET" && path === "/availability") return await availability(url);
+    if (m === "GET" && path === "/availability/monday") return await availabilityMonday(url);
     if ((r = path.match(/^\/forms\/public\/([^/]+)$/))) {
       const code = decodeURIComponent(r[1]);
       if (m === "GET") return await formGet(code);

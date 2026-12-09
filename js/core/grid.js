@@ -30,6 +30,9 @@ export function weekLabel(weekStart, last){
      groups   - group by id, for booking colours (board only)
      outside  - optional: iso => true for days outside the range on show (the
                 board's financial year); drawn greyed and empty
+     times    - false: no hour marks beside each room and, in anon mode, no
+                times on the blocks (the public page from Monday, which has
+                only whole days)
    For several sites at once ("All", core/site.js):
      rooms    - may be { key, name, tag, colour }: the row's key, the room's
                 name, a site label under it and the site's colour for both
@@ -46,7 +49,7 @@ export function weekLabel(weekStart, last){
    drawn in diagonal stripes of its colour rather than filled (the Rota's
    leave). */
 export function paintGrid(el, { days, rooms, bookings, anon, keep = () => true, groups = {}, outside = () => false,
-                                roomOf = b => b.room, neutral = false, reorder = false, flash = null, corner = "Room" }){
+                                roomOf = b => b.room, neutral = false, reorder = false, flash = null, corner = "Room", times = true }){
   const todayISO = toISO(TODAY);
   // One sticky header row (css .hrow) - not a sticky cell per day.
   let html = `<div class="hrow"><div class="corner">${esc(corner)}</div>`;
@@ -58,7 +61,7 @@ export function paintGrid(el, { days, rooms, bookings, anon, keep = () => true, 
   });
   html += `</div>`;
 
-  const axis = HOURS.map(h=>
+  const axis = !times ? "" : HOURS.map(h=>
     `<i style="top:${(h*60-DAY_START)/SPAN*100}%">${String(h).padStart(2,"0")}</i>`).join("");
 
   // Bookings sorted into their room + day once, so each cell looks up its
@@ -107,7 +110,7 @@ export function paintGrid(el, { days, rooms, bookings, anon, keep = () => true, 
 
         if(anon) return `<div class="blk av${cut}" style="${box}">
              <span class="bt">Not Available</span>
-             <span class="bm">${esc(b.start)} to ${esc(b.end)}</span>
+             ${times ? `<span class="bm">${esc(b.start)} to ${esc(b.end)}</span>` : ""}
            </div>`;
 
         // The course is the headline (bold); the session it's showing here
