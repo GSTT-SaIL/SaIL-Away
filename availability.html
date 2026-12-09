@@ -128,7 +128,7 @@ $("this-week").addEventListener("click", () => strip.go(THIS_WEEK));
 const params = new URLSearchParams(location.search);
 const siteCode = params.get("site") || "";
 const fromMonday = params.get("source") === "monday";
-if(fromMonday) document.querySelector(".keynote").textContent = "Room use only, from the Monday facilities board. Bookings are shown by the day.";
+if(fromMonday) document.querySelector(".keynote").hidden = true;   // no note (the user's call, 2026-12-09)
 fetch(API + (fromMonday ? "/availability/monday" : "/availability") + (siteCode ? "?site=" + encodeURIComponent(siteCode) : ""), { headers: { apikey: window.SUPABASE_KEY } })
   .then(r=>{ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); })
   .then(d=>{ ROOMS = d.rooms||[]; BUSY = d.busy||[]; brand(d.site); render(); })
