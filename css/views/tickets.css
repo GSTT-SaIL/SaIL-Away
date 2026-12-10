@@ -104,3 +104,6 @@
 #backdrop .tkatt a{color:inherit}
 #backdrop .tkatt a:hover{color:var(--accent)}
 #backdrop .tkatt .in{color:var(--ok);font-weight:600}
+/* Attendees tab: the count, and Download CSV on the right (2026-12-10). */
+#backdrop .tkbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px}
+#backdrop .tkbar .tksum{margin:0}

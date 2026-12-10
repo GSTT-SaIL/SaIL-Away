@@ -195,6 +195,7 @@ async function loadLinks(ev){
 
 async function loadAttendees(ev, body, isCurrent){
   const gen = TK.gen;
+  body.onclick = e => { if(e.target.closest("[data-tk-csv]")) downloadAttendees(ev, TK.attendees.get(ev.id) || []); };
   if(TK.attendees.has(ev.id)){ body.innerHTML = attendeesHTML(TK.attendees.get(ev.id)); return; }
   body.innerHTML = `<p class="tknote loading" role="status"><span class="spinner"></span>Loading attendees from Eventbrite&hellip;</p>`;
   try{
@@ -217,7 +218,8 @@ function attendeesHTML(list){
 
   const inCount = live.filter(a=>a.checkedIn).length;
 
-  return `<p class="tksum">${live.length} signed up${inCount ? ` · ${inCount} checked in` : ""}</p>
+  return `<div class="tkbar"><p class="tksum">${live.length} signed up${inCount ? ` · ${inCount} checked in` : ""}</p>
+      <button type="button" class="sbtn sm" data-tk-csv>Download CSV</button></div>
     <table class="tkatt">
       <thead><tr><th>Ticket</th><th>Name</th><th>Email</th><th>Status</th></tr></thead>
       <tbody>${live.map(a=>`<tr>
@@ -227,6 +229,27 @@ function attendeesHTML(list){
         <td>${a.checkedIn ? `<span class="in">Checked in</span>` : esc(a.status||"—")}</td>
       </tr>`).join("")}</tbody>
     </table>`;
+}
+
+// Everything Eventbrite has on each attendee (the server's `fields`), one
+// row each - cancelled bookings too, marked in their own column - in the
+// table's order. A column appears if anyone has a value in it.
+function downloadAttendees(ev, list){
+  const byText = (x, y) => (x||"").localeCompare(y||"", "en-GB", { sensitivity:"base" });
+  const rows = [...list].sort((a,b)=>(a.cancelled - b.cancelled) || byText(a.ticket, b.ticket) || byText(a.name, b.name))
+    .map(a => new Map(a.fields || [["Ticket", a.ticket || ""], ["Name", a.name], ["Email", a.email || ""], ["Status", a.status || ""]]));
+  const cols = [];
+  rows.forEach(r => r.forEach((_, k) => { if(!cols.includes(k)) cols.push(k); }));
+  // Quoted; a cell that a spreadsheet would run as a formula gets a leading '.
+  const q = v => { v = String(v ?? ""); if(/^[=@\t\r]|^[+-][^\d\s]/.test(v)) v = "'" + v; return `"${v.replace(/"/g, '""')}"`; };
+  const lines = [cols.map(q).join(",")].concat(rows.map(r => cols.map(c => q(r.get(c))).join(",")));
+  const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });   // BOM so Excel reads UTF-8
+  const day = ev.start ? tkDayKey(ev.start) : "";
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${(ev.name || "Course").replace(/[\\/:*?"<>|]+/g, "-")}${day ? " " + day : ""} - attendees.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 // ---------- loading ----------

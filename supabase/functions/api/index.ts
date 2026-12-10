@@ -145,6 +145,40 @@ async function ebEvents(req: Request, url: URL) {
   }
 }
 
+// Everything Eventbrite holds on one attendee, as labelled columns in a
+// fixed order, for the Attendees tab's Download CSV (the user's ask,
+// 2026-12-10: "all the attendee info that's available"). Empty ones are left
+// out here; the CSV keeps a column if anyone has a value in it. Ticket
+// barcodes aren't included (they'd let someone in).
+function attendeeFields(a: any): [string, string][] {
+  const pr = a.profile || {}, ad = pr.addresses || {};
+  const str = (v: unknown) => v === null || v === undefined ? "" : typeof v === "boolean" ? (v ? "Yes" : "No") : String(v).trim();
+  const addr = (x: any) => x ? [x.address_1, x.address_2, x.city, x.region, x.postal_code, x.country].map(str).filter(Boolean).join(", ") : "";
+  const money = (c: any) => c?.display || (c?.major_value != null ? String(c.major_value) : "");
+  const out: [string, string][] = [
+    ["Ticket", str(a.ticket_class_name)],
+    ["First name", unmangle(pr.first_name)], ["Last name", unmangle(pr.last_name)],
+    ["Name", [pr.first_name, pr.last_name].filter(Boolean).join(" ") || unmangle(pr.name)],
+    ["Email", str(pr.email)], ["Mobile", str(pr.cell_phone)], ["Work phone", str(pr.work_phone)], ["Home phone", str(pr.home_phone)],
+    ["Job title", str(pr.job_title)], ["Company", str(pr.company)], ["Prefix", str(pr.prefix)], ["Suffix", str(pr.suffix)],
+    ["Gender", str(pr.gender)], ["Age", str(pr.age)], ["Birth date", str(pr.birth_date)], ["Website", str(pr.website)], ["Blog", str(pr.blog)],
+    ["Home address", addr(ad.home)], ["Work address", addr(ad.work)], ["Billing address", addr(ad.bill)], ["Shipping address", addr(ad.ship)],
+    ["Status", str(a.status)], ["Checked in", str(!!a.checked_in)], ["Cancelled", str(!!a.cancelled)], ["Refunded", str(!!a.refunded)],
+    ["Quantity", str(a.quantity)], ["Paid", money(a.costs?.gross)], ["Eventbrite fee", money(a.costs?.eventbrite_fee)],
+    ["Payment fee", money(a.costs?.payment_fee)], ["Tax", money(a.costs?.tax)],
+    ["Booked", str(a.created)], ["Last changed", str(a.changed)], ["Order", str(a.order_id)], ["Attendee ID", str(a.id)],
+    ["Source", str(a.affiliate)], ["Team", str(a.team?.name)],
+  ];
+  // The booking questions (the course form's, and any added on Eventbrite),
+  // kept even when left blank, so every question asked gets its column.
+  const kept = out.filter(([, v]) => v !== "");
+  for (const q of a.answers || []) {
+    const v = Array.isArray(q.answer) ? q.answer.join(", ") : str(q.answer);
+    kept.push([str(q.question) || "Question " + str(q.question_id), v]);
+  }
+  return kept;
+}
+
 async function ebAttendees(req: Request, url: URL, eventId: string) {
   const p = await person(req);
   const site = await siteWithSecrets(url.searchParams.get("site") || "");
@@ -162,6 +196,7 @@ async function ebAttendees(req: Request, url: URL, eventId: string) {
         out.push({
           id: a.id, name: composed || unmangle(pr.name) || "Unnamed", email: pr.email || null,
           ticket: a.ticket_class_name || null, status: a.status || null, checkedIn: !!a.checked_in, cancelled: !!a.cancelled,
+          fields: attendeeFields(a),
         });
       }
       continuation = page.pagination?.has_more_items ? page.pagination.continuation : "";
