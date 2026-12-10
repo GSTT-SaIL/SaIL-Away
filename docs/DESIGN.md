@@ -332,6 +332,15 @@ reduced motion.
   was tried and dropped).
   Timetable columns are 150px minimum (Tickets' are 130px) so the week fits.
 - The public form page uses 40px fields and 15px text (touch-friendly).
+- **The staff course list** (`public/courses/`) has its own Apple-style look
+  (the user's calls, 2026-12-10, "a little corporate and cramped"): a
+  `--group` grey page, white cards with no outline lifted by a soft shadow
+  and 20px corners, roomier spacing, a pill search with a magnifier, frosted
+  month headings that stay at the top while their month scrolls by, and
+  under each card's wording a hairline, then the venue in grey and the price
+  and tickets as small grey pills. The top is just the SaIL logo, large and
+  centred - no visible title, intro or staff-ticket notice (the title stays
+  for screen readers). On a phone each card's photo goes across its top.
 - **The SaIL certificate** (`js/certificate/certpdf.js` - a PDF, and the
   same page on a canvas for previews) follows the brand certificate
   template, with the user's changes (2026-12-02): the magenta block's

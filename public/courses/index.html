@@ -20,92 +20,129 @@
   --fg: #1D1D1F; --fg-2: #6E6E73; --fg-3: #86868B;
   --line: #E5E5EA; --line-strong: #D2D2D7;
   --group: #F5F5F7; --row-hover: #EDEDF0; --bg: #FFFFFF;
-  --accent: #0071E3; --warn: #B25000; --warn-bg: #FFF4E5; --danger: #D70015; --danger-bg: #FFEBEE;
-  --r-s: 6px; --r: 8px; --r-l: 12px; --r-pill: 999px;
-  --t-xs: 11px; --t-s: 12px; --t-m: 13px; --t-base: 14px; --t-l: 15px; --t-xl: 17px; --t-display: 26px;
-  --focus: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent);
-  --shadow-card: 0 1px 3px rgba(0,0,0,.06);
+  --accent: #0071E3; --accent-bg: #EAF3FE; --warn: #B25000; --warn-bg: #FFF4E5; --danger: #D70015; --danger-bg: #FFEBEE;
+  --r-s: 6px; --r: 10px; --r-l: 14px; --r-xl: 20px; --r-pill: 999px;
+  --t-xs: 11px; --t-s: 12px; --t-m: 13px; --t-base: 14px; --t-l: 15px; --t-xl: 17px; --t-xxl: 24px; --t-display: 40px;
+  --focus: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
+  --shadow-card: 0 1px 2px rgba(0,0,0,.04), 0 6px 20px rgba(0,0,0,.05);
+  --shadow-lift: 0 2px 4px rgba(0,0,0,.05), 0 14px 34px rgba(0,0,0,.09);
 }
+/* The Apple-style look (the user's call, 2026-12-10: "a little corporate and
+   cramped"): a light grey page, white cards with no outline lifted by a soft
+   shadow, roomier spacing, a large title, a pill search and frosted month
+   headings that stay at the top while their month scrolls by. */
 * { box-sizing: border-box; }
 body {
-  margin: 0; background: var(--bg); color: var(--fg);
+  margin: 0; background: var(--group); color: var(--fg);
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
-  font-size: var(--t-l); line-height: 1.45; -webkit-font-smoothing: antialiased;
+  font-size: var(--t-l); line-height: 1.47; -webkit-font-smoothing: antialiased;
 }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 5px; }
-.wrap { max-width: 860px; margin: 0 auto; padding: 28px 16px 60px; }
-h1 { font-size: var(--t-display); font-weight: 700; letter-spacing: -.02em; margin: 0 0 6px; }
-.intro { color: var(--fg-2); margin: 0 0 18px; }
-.heads { background: var(--warn-bg); color: var(--warn); border-radius: var(--r-l); padding: 10px 14px; font-size: var(--t-m); margin: 0 0 16px; }
-.heads strong { font-weight: 600; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.wrap { max-width: 920px; margin: 0 auto; padding: 56px 24px 80px; }
+/* Just the SaIL logo, large and centred (the user's call, 2026-12-10: no
+   intro, staff-ticket notice or visible title - the title stays for screen
+   readers). */
+.top-head { display: flex; justify-content: center; margin: 0 0 36px; }
+.logo { height: 130px; width: auto; max-width: 100%; display: block; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-.tools { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
-.tools input { flex: 1 1 220px; min-height: 38px; padding: 8px 12px; font: inherit; font-size: var(--t-base);
-  border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--bg); color: var(--fg); }
-.tools input:hover { border-color: var(--fg-3); }
-.tools input:focus { outline: none; border-color: var(--accent); box-shadow: var(--focus); }
-.count { font-size: var(--t-m); color: var(--fg-2); margin: 4px 0 0; }
+.tools { position: relative; display: flex; align-items: center; }
+.tools svg { position: absolute; left: 14px; width: 17px; height: 17px; color: var(--fg-3); pointer-events: none; }
+.tools input { flex: 1; height: 44px; padding: 0 16px 0 40px; font: inherit; font-size: var(--t-l);
+  border: 0; border-radius: var(--r-pill); background: var(--bg); color: var(--fg); box-shadow: var(--shadow-card);
+  transition: box-shadow .2s; }
+.tools input::placeholder { color: var(--fg-3); }
+.tools input:focus { outline: none; box-shadow: var(--shadow-card), var(--focus); }
+.count { font-size: var(--t-m); color: var(--fg-3); margin: 12px 0 0 16px; }
 
-.month { font-size: var(--t-xl); font-weight: 600; margin: 26px 0 10px; padding-top: 18px; border-top: 1px solid var(--line); }
-.month:first-child { border-top: 0; padding-top: 0; margin-top: 16px; }
-.list { display: flex; flex-direction: column; gap: 12px; }
+.month { position: sticky; top: 0; z-index: 2; font-size: var(--t-xxl); font-weight: 700; letter-spacing: -.015em;
+  margin: 28px -24px 6px; padding: 14px 24px 12px;
+  background: color-mix(in srgb, var(--group) 78%, transparent); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); }
+.list { display: flex; flex-direction: column; gap: 18px; }
 
-.card { display: grid; grid-template-columns: 200px minmax(0, 1fr); border: 1px solid var(--line-strong); border-radius: var(--r-l);
-  background: var(--bg); box-shadow: var(--shadow-card); overflow: hidden; }
-.pic { position: relative; min-height: 100px; overflow: hidden; background: var(--group); border-right: 1px solid var(--line);
+.card { display: grid; grid-template-columns: 240px minmax(0, 1fr); border-radius: var(--r-xl);
+  background: var(--bg); box-shadow: var(--shadow-card); overflow: hidden;
+  transition: box-shadow .25s ease, transform .25s ease; }
+.card:hover { box-shadow: var(--shadow-lift); transform: translateY(-2px); }
+@media (prefers-reduced-motion: reduce) { .card, .card:hover { transition: none; transform: none; } }
+.pic { position: relative; min-height: 150px; overflow: hidden; background: var(--line);
   display: flex; align-items: center; justify-content: center; }
 .pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; } /* fills the card height, cropped */
-.pic.brand { background: #D22283; border-right: 0; }  /* no course image: white SaIL diamond on SaIL Magenta */
-.pic.brand img { position: static; width: 96px; height: 96px; object-fit: contain; }
-.body { padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pic.brand { background: linear-gradient(135deg, #D22283, #A81765); }  /* no course image: white SaIL diamond on SaIL Magenta */
+.pic.brand img { position: static; width: 84px; height: 84px; object-fit: contain; opacity: .95; }
+.body { padding: 20px 22px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .when { font-size: var(--t-m); font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
-/* Every folded card is the same height: a one-line title, a summary that always takes two
-   lines' room, and an info line that never wraps (a long title or venue ends in "..."). */
-.card h3 { font-size: var(--t-l); font-weight: 600; margin: 0; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sum { font-size: var(--t-m); line-height: 1.45; color: var(--fg-2); margin: 0; height: 2.9em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-/* Ticket types: folded away behind "N tickets" in the info line; open, one quiet row each -
-   name, price, then places left or why it can't be booked. */
-.tixbtn { font: inherit; font-size: var(--t-s); color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer;
-  display: inline-flex; align-items: center; gap: 4px; }
+/* Every folded card is about the same height: a title of up to two lines,
+   a summary of up to two, and an info line that never wraps. */
+.card h3 { font-size: 19px; font-weight: 600; letter-spacing: -.01em; margin: 0; line-height: 1.25;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sum { font-size: var(--t-base); line-height: 1.45; color: var(--fg-2); margin: 0;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* Ticket types: folded away behind "N tickets" in the info line; open, a grey
+   panel with one quiet row each - name, price, then places left or why not. */
+.tixbtn { font: inherit; font-size: var(--t-m); color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 5px; }
 .tixbtn:hover { text-decoration: underline; }
-.tixbtn::after { content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg) translate(-2px, -1px); }
+.tixbtn::after { content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg) translate(-2px, -1px); transition: transform .2s; }
 .tixbtn[aria-expanded="true"]::after { transform: rotate(-135deg) translate(-1px, -2px); }
-.tix { list-style: none; margin: 8px 0 0; padding: 0; }
+.tix { list-style: none; margin: 10px 0 0; padding: 6px 14px; background: var(--group); border-radius: var(--r-l); }
 .tix[hidden] { display: none; }
-.tix li { display: flex; align-items: baseline; gap: 4px 12px; padding: 3px 0; font-size: var(--t-s); color: var(--fg-2); }
-.tix .tn { flex: 1; min-width: 0; color: var(--fg); }
+.tix li { display: flex; align-items: baseline; gap: 4px 12px; padding: 8px 0; font-size: var(--t-m); color: var(--fg-2); }
+.tix li + li { border-top: 1px solid var(--line); }
+.tix .tn { flex: 1; min-width: 0; color: var(--fg); font-weight: 500; }
 .tix .tp, .tix .tl { font-variant-numeric: tabular-nums; }
-.tix .tl { min-width: 96px; text-align: right; }
-.tix .off .tn { color: var(--fg-3); }
+.tix .tl { min-width: 110px; text-align: right; }
+.tix .off .tn { color: var(--fg-3); font-weight: 400; }
 .tix .tl.full { color: var(--danger); }
-.foot { display: flex; align-items: center; gap: 14px; margin-top: 6px; }
-.meta { font-size: var(--t-s); color: var(--fg-2); display: flex; gap: 14px; align-items: center; flex: 1; min-width: 0; white-space: nowrap; }
-.meta .venue { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* The info line sits apart from the wording (the user's ask, 2026-12-10): a
+   hairline above it, the venue in quiet grey and the price and tickets as
+   small grey pills. */
+.foot { display: flex; align-items: center; gap: 16px; margin-top: auto; padding-top: 14px; border-top: 1px solid var(--line); }
+.top { padding-bottom: 8px; display: flex; flex-direction: column; gap: 6px; }
+.meta { font-size: var(--t-m); color: var(--fg-2); display: flex; gap: 8px 16px; align-items: center; flex: 1; min-width: 0; white-space: nowrap; }
+.meta > span { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+.meta svg { flex: none; width: 14px; height: 14px; color: var(--fg-3); }
+.meta .venue { color: var(--fg-3); }
+.pill { height: 26px; padding: 0 11px; border-radius: var(--r-pill); background: var(--group); color: var(--fg); font-size: var(--t-s); font-weight: 500; }
+.meta .tixbtn.pill { color: var(--accent); }
+.meta .tixbtn.pill:hover { text-decoration: none; background: var(--accent-bg); }
+.meta .venue { overflow: hidden; }
+.meta .venue span { overflow: hidden; text-overflow: ellipsis; }
 .meta > :not(.venue) { flex: none; }
-.badge { font-size: var(--t-xs); font-weight: 600; padding: 2px 8px; border-radius: var(--r-pill); }
+.badge { font-size: var(--t-xs); font-weight: 600; padding: 3px 9px; border-radius: var(--r-pill); }
 .badge.full { background: var(--danger-bg); color: var(--danger); }
-.book { display: inline-flex; align-items: center; height: 32px; padding: 0 16px; border-radius: var(--r-pill); background: var(--accent);
-  color: #fff; font-size: var(--t-m); font-weight: 500; text-decoration: none; white-space: nowrap; }
-.book:hover { filter: brightness(.95); }
+.book { display: inline-flex; align-items: center; height: 36px; padding: 0 20px; border-radius: var(--r-pill); background: var(--accent);
+  color: #fff; font-size: var(--t-base); font-weight: 500; text-decoration: none; white-space: nowrap; transition: background .15s; }
+.book:hover { background: #0077ED; }
+.book:active { background: #006EDB; }
 .book.quiet { background: var(--group); color: var(--fg); }
-@media (max-width: 600px) {
+.book.quiet:hover { background: var(--row-hover); }
+@media (max-width: 640px) {
+  .wrap { padding: 32px 16px 60px; }
+  .top-head { margin-bottom: 28px; }
+  .logo { height: 96px; }
+  .month { margin: 22px -16px 4px; padding: 12px 16px 10px; font-size: 21px; }
   .card { grid-template-columns: 1fr; }
-  .pic { display: none; }
+  .pic { min-height: 0; aspect-ratio: 16 / 9; }
+  .body { padding: 16px 18px 18px; }
+  .foot { flex-wrap: wrap; }
+  .meta { flex-wrap: wrap; white-space: normal; }
 }
 
-.note { background: var(--group); color: var(--fg-2); border-radius: var(--r-l); padding: 14px; font-size: var(--t-m); margin-top: 16px; }
-.note.err { background: var(--warn-bg); color: var(--warn); }
-.updated { font-size: var(--t-s); color: var(--fg-3); margin-top: 24px; }
+.note { background: var(--bg); color: var(--fg-2); border-radius: var(--r-l); padding: 18px 20px; font-size: var(--t-base); margin-top: 20px; box-shadow: var(--shadow-card); }
+.note.err { background: var(--warn-bg); color: var(--warn); box-shadow: none; }
+.updated { font-size: var(--t-s); color: var(--fg-3); margin-top: 36px; text-align: center; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>Upcoming courses</h1>
-  <p class="intro">Simulation and Interactive Learning (SaIL) courses for GSTT staff. Choose a course to book on Eventbrite.</p>
-  <p class="heads"><strong>Free GSTT staff tickets only show if you open the course from this page.</strong> Use the Book button here - if you find the course on Eventbrite another way, you'll only see the public tickets.</p>
+  <header class="top-head">
+    <img class="logo" src="../../assets/sail-centre-logo.png" alt="SaIL Centre">
+    <h1 class="sr">Upcoming courses</h1>
+  </header>
 
   <div class="tools">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
     <input id="q" type="search" placeholder="Search courses" aria-label="Search courses">
   </div>
   <p class="count" id="count" aria-live="polite"></p>
@@ -146,7 +183,7 @@ const place = c => c.online ? "Online" : (c.venue || "Venue to be confirmed");
 // The ticket types, folded away: a "N tickets" toggle for the info line, and
 // the list it opens (one row each: places left while on sale, otherwise why not).
 const tixToggle = (c, i) => (c.tickets || []).length
-  ? `<button type="button" class="tixbtn" aria-expanded="false" aria-controls="tix${i}">${c.tickets.length} ticket${c.tickets.length === 1 ? "" : "s"}</button>` : "";
+  ? `<button type="button" class="tixbtn pill" aria-expanded="false" aria-controls="tix${i}">${c.tickets.length} ticket${c.tickets.length === 1 ? "" : "s"}</button>` : "";
 function tixList(c, i) {
   const list = c.tickets || [];
   if (!list.length) return "";
@@ -162,17 +199,20 @@ function tixList(c, i) {
 }
 
 let courses = [];
+const PIN = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14.5s4.5-4.2 4.5-7.8a4.5 4.5 0 0 0-9 0c0 3.6 4.5 7.8 4.5 7.8z" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="6.7" r="1.6" fill="currentColor"/></svg>`;
 
 function card(c, i) {
   const img = `<img src="${esc(c.image || "sail-diamond-white.png")}" alt="" loading="lazy">`;
   return `<article class="card">
     <div class="pic${c.image ? "" : " brand"}">${img}</div>
     <div class="body">
-      <div class="when">${esc(when(c))}</div>
-      <h3 title="${esc(c.name)}">${esc(c.name)}</h3>
-      <p class="sum">${esc(c.summary)}</p>
+      <div class="top">
+        <div class="when">${esc(when(c))}</div>
+        <h3 title="${esc(c.name)}">${esc(c.name)}</h3>
+        <p class="sum">${esc(c.summary)}</p>
+      </div>
       <div class="foot">
-        <div class="meta"><span class="venue" title="${esc(place(c))}">${esc(place(c))}</span><span>${esc(price(c))}</span>${tixToggle(c, i)}${c.sold_out ? `<span class="badge full">Full</span>` : ""}</div>
+        <div class="meta"><span class="venue" title="${esc(place(c))}">${PIN}<span>${esc(place(c))}</span></span><span class="pill">${esc(price(c))}</span>${tixToggle(c, i)}${c.sold_out ? `<span class="badge full">Full</span>` : ""}</div>
         <a class="book${c.sold_out ? " quiet" : ""}" href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">${c.sold_out ? "View" : "Book"}<span class="sr"> ${esc(c.name)} (opens Eventbrite)</span></a>
       </div>
       ${tixList(c, i)}
