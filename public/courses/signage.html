@@ -46,22 +46,26 @@ header .logo { height: 96px; width: auto; display: block; }
    on a white tile in its corner, the code to book; the course sits below. */
 #out { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: 1fr 1fr; gap: 32px 30px; min-height: 0; }
 .card { display: flex; flex-direction: column; background: var(--bg); border-radius: 28px;
-  box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 10px 30px rgba(0,0,0,.06); overflow: hidden; min-height: 0; }
+  box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 10px 30px rgba(0,0,0,.06); min-height: 0; }
 /* A slow, gentle float (the user's ask, 2026-12-10): each card drifts up
    and back a few pixels, tilting slightly one way then the other as it
    goes, its shadow softening as it rises, each on its own
    beat so they never move together. Still for anyone who asks for less motion. */
+/* Kept cheap for a Raspberry Pi kiosk (2026-12-10: the first version was
+   janky there): only transform moves, on the GPU, and each card is drawn
+   once into its own layer - the shadow no longer changes (that redrew every
+   card every frame), and the cards aren't clipped round their corners while
+   they move (the photo is rounded instead). ?still turns the float off. */
 @keyframes float {
-  0%, 100% { transform: perspective(1400px) translateY(0) rotateX(0deg) rotateY(0deg) rotateZ(0deg);
-             box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 10px 30px rgba(0,0,0,.06); }
-  25%      { transform: perspective(1400px) translateY(-8px) rotateX(2.6deg) rotateY(-4deg) rotateZ(-.8deg); }
-  50%      { transform: perspective(1400px) translateY(-14px) rotateX(0deg) rotateY(0deg) rotateZ(0deg);
-             box-shadow: 0 1px 2px rgba(0,0,0,.03), 0 28px 52px rgba(0,0,0,.11); }
-  75%      { transform: perspective(1400px) translateY(-8px) rotateX(-2.6deg) rotateY(4deg) rotateZ(.8deg); }
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  25%      { transform: translate3d(-2px, -8px, 0) rotate(-.9deg); }
+  50%      { transform: translate3d(0, -14px, 0) rotate(0deg); }
+  75%      { transform: translate3d(2px, -8px, 0) rotate(.9deg); }
 }
-.card { animation: float 12s ease-in-out infinite; will-change: transform; }
+.card { animation: float 12s ease-in-out infinite; will-change: transform; backface-visibility: hidden; }
+.still .card { animation: none; }
 @media (prefers-reduced-motion: reduce) { .card { animation: none; } }
-.pic { position: relative; flex: none; height: 224px; background: #2c2c2e; overflow: hidden; }
+.pic { position: relative; flex: none; height: 224px; background: #2c2c2e; overflow: hidden; border-radius: 28px 28px 0 0; }
 .pic > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .pic::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,.62), rgba(0,0,0,0) 58%); }
 /* No course photo: SaIL magenta with the diamond large and faint. */
@@ -100,6 +104,7 @@ header .logo { height: 96px; width: auto; display: block; }
 const API = window.SUPABASE_URL + "/functions/v1/api/public/courses/upcoming";
 const LINK = (() => { try { return decodeURIComponent(location.hash.slice(1)); } catch { return ""; } })();
 const SHOW = 8;
+if (new URLSearchParams(location.search).has("still")) document.documentElement.classList.add("still");
 const REFRESH = 10 * 60_000;
 
 const $ = id => document.getElementById(id);
