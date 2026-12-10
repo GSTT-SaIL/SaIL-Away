@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Upcoming Courses - Signage</title>
+<!-- The staff course list for a 16:9 screen (the user's ask, 2026-12-10):
+     the same secret link as public/courses/ (signage.html#<token>), the next
+     10 courses with places, a QR code each instead of a Book button - the
+     same staff link, so a scan opens Eventbrite with the GSTT staff ticket
+     showing. No buttons, no scrolling: a fixed 1920 x 1080 stage scaled to
+     fill the screen. It reloads its list every 10 minutes and itself each
+     night. Not for search engines. -->
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="../../assets/favicon-32.png">
+<script src="../../js/config.js"></script>
+<script src="../../js/vendor/qrcode-generator.min.js"></script>
+<style>
+/* The course list's look (public/courses/index.html), sized for a screen
+   read from a few steps away. */
+:root {
+  color-scheme: light;
+  --fg: #1D1D1F; --fg-2: #6E6E73; --fg-3: #86868B;
+  --line: #E5E5EA; --group: #F5F5F7; --bg: #FFFFFF; --accent: #0071E3; --magenta: #A81765;
+  --shadow-card: 0 1px 2px rgba(0,0,0,.04), 0 8px 26px rgba(0,0,0,.06);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--group); }
+body {
+  color: var(--fg); cursor: none;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+/* The stage: always 1920 x 1080, scaled (and centred) to fit the window. */
+#stage { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform-origin: 0 0;
+  display: flex; flex-direction: column; padding: 60px 72px 64px; }
+
+/* The title and how to book on the left, the logo on the right. */
+header { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 40px; }
+header h1 { font-size: 64px; font-weight: 700; letter-spacing: -.03em; line-height: 1; margin: 0; }
+header .sub { font-size: 24px; color: var(--fg-2); margin: 14px 0 0; letter-spacing: -.005em; }
+header .logo { height: 96px; width: auto; display: block; }
+
+/* Eight cards, four across, in date order. The photo carries the date and,
+   on a white tile in its corner, the code to book; the course sits below. */
+#out { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: 1fr 1fr; gap: 32px 30px; min-height: 0; }
+.card { display: flex; flex-direction: column; background: var(--bg); border-radius: 28px;
+  box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 10px 30px rgba(0,0,0,.06); overflow: hidden; min-height: 0; }
+/* A slow, gentle float (the user's ask, 2026-12-10): each card drifts up
+   and back a few pixels, tilting slightly one way then the other as it
+   goes, its shadow softening as it rises, each on its own
+   beat so they never move together. Still for anyone who asks for less motion. */
+@keyframes float {
+  0%, 100% { transform: perspective(1400px) translateY(0) rotateX(0deg) rotateY(0deg) rotateZ(0deg);
+             box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 10px 30px rgba(0,0,0,.06); }
+  25%      { transform: perspective(1400px) translateY(-8px) rotateX(2.6deg) rotateY(-4deg) rotateZ(-.8deg); }
+  50%      { transform: perspective(1400px) translateY(-14px) rotateX(0deg) rotateY(0deg) rotateZ(0deg);
+             box-shadow: 0 1px 2px rgba(0,0,0,.03), 0 28px 52px rgba(0,0,0,.11); }
+  75%      { transform: perspective(1400px) translateY(-8px) rotateX(-2.6deg) rotateY(4deg) rotateZ(.8deg); }
+}
+.card { animation: float 12s ease-in-out infinite; will-change: transform; }
+@media (prefers-reduced-motion: reduce) { .card { animation: none; } }
+.pic { position: relative; flex: none; height: 224px; background: #2c2c2e; overflow: hidden; }
+.pic > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pic::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,.62), rgba(0,0,0,0) 58%); }
+/* No course photo: SaIL magenta with the diamond large and faint. */
+.pic.brand { background: linear-gradient(140deg, #D22283 0%, #A81765 100%); }
+.pic.brand > img { inset: auto auto -46px -40px; width: 230px; height: 230px; object-fit: contain; opacity: .16; }
+.pic.brand::after { background: linear-gradient(to top, rgba(0,0,0,.25), rgba(0,0,0,0) 60%); }
+.date { position: absolute; z-index: 1; left: 24px; bottom: 20px; color: #fff; line-height: 1.2; text-shadow: 0 1px 8px rgba(0,0,0,.25); }
+.date .d { display: block; font-size: 19px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.date .t { display: block; font-size: 19px; font-weight: 500; opacity: .88; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.qr { position: absolute; z-index: 1; top: 18px; right: 18px; padding: 9px; background: #fff; border-radius: 18px;
+  box-shadow: 0 6px 20px rgba(0,0,0,.18); }
+.qr svg { display: block; }
+.body { flex: 1; padding: 22px 26px 24px; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.card h2 { font-size: 27px; font-weight: 600; letter-spacing: -.015em; line-height: 1.2; margin: 0;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.where { font-size: 18px; color: var(--fg-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: auto; }
+
+.note { grid-column: 1 / -1; grid-row: 1 / -1; align-self: center; justify-self: center; font-size: 34px; color: var(--fg-2); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <header>
+    <div>
+      <h1>Upcoming courses</h1>
+      <p class="sub">Scan a code with your phone camera to book. Free GSTT staff tickets are included.</p>
+    </div>
+    <img class="logo" src="../../assets/sail-centre-logo.png" alt="SaIL Centre">
+  </header>
+  <main id="out"><p class="note">Loading courses...</p></main>
+</div>
+
+<script>
+// The same list and link as the course list page: the code after # goes to
+// the server in a header, never in the URL.
+const API = window.SUPABASE_URL + "/functions/v1/api/public/courses/upcoming";
+const LINK = (() => { try { return decodeURIComponent(location.hash.slice(1)); } catch { return ""; } })();
+const SHOW = 8;
+const REFRESH = 10 * 60_000;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const at = s => { const [d, t] = s.split("T"); const [y, m, dd] = d.split("-"); const [h, mi] = t.split(":"); return new Date(y, m - 1, dd, h, mi); };
+const day = d => d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+const time = d => d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+// The day and the times, over the photo.
+const dayLine = c => { const s = at(c.start), e = at(c.end);
+  return s.toDateString() === e.toDateString() ? day(s) : `${day(s)} to ${day(e)}`; };
+const timeLine = c => `${time(at(c.start))}–${time(at(c.end))}`;
+// A venue's first part, short enough for the card ("Sherman Education Centre").
+const shortPlace = c => {
+  if (c.online) return "Online";
+  const v = (c.venue || "Venue to be confirmed").split(",")[0];
+  return /simulation and interactive learning/i.test(v) ? "SaIL Centre" : v;
+};
+
+// A QR code as crisp SVG squares (the vendored qrcode-generator), quiet zone included.
+// Every code on the screen is made at the same QR version (the largest
+// any of them needs), so they all come out the same size.
+let VERSION = 0;
+const versionOf = text => { const q = qrcode(0, "M"); q.addData(text); q.make(); return (q.getModuleCount() - 17) / 4; };
+function qrSVG(text) {
+  const q = qrcode(VERSION, "M");
+  q.addData(text); q.make();
+  // Whole pixels per square (about 120px in all), so no square is blurred
+  // into its neighbours - that stopped some codes scanning.
+  const n = q.getModuleCount(), m = 1, px = Math.max(3, Math.round(118 / (n + 2 * m))) * (n + 2 * m);
+  let d = "";
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + m} ${r + m}h1v1h-1z`;
+  return `<svg width="${px}" height="${px}" viewBox="0 0 ${n + 2 * m} ${n + 2 * m}" shape-rendering="crispEdges" role="img" aria-label="QR code to book"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#1D1D1F"/></svg>`;
+}
+
+// Eventbrite's short form of a course link (/e/<id>, which forwards to the
+// full page with ?discount= kept): about half the length, so a smaller code.
+const short = url => url.replace(/\/e\/[^?#]*-(\d+)(?=[?#]|$)/, "/e/$1");
+
+function card(c, i) {
+  // Each card starts part-way through the float, so they drift out of step.
+  return `<article class="card" style="animation-delay:-${(i * 2.9) % 12}s;animation-duration:${12 + (i % 3) * 1.5}s">
+    <div class="pic${c.image ? "" : " brand"}"><img src="${esc(c.image || "sail-diamond-white.png")}" alt="">
+      <div class="date"><span class="d">${esc(dayLine(c))}</span><span class="t">${esc(timeLine(c))}</span></div>
+      <div class="qr">${qrSVG(short(c.url))}</div>
+    </div>
+    <div class="body">
+      <h2>${esc(c.name)}</h2>
+      <div class="where">${esc(shortPlace(c))}${c.price_max ? "" : " · Free"}</div>
+    </div>
+  </article>`;
+}
+
+// The next eight that can still be booked (a full course is left out).
+function show(d) {
+  const next = (d.courses || []).filter(c => !c.sold_out && c.url).slice(0, SHOW);
+  VERSION = Math.max(0, ...next.map(c => versionOf(short(c.url))));
+  $("out").innerHTML = next.length ? next.map(card).join("") : `<p class="note">No upcoming courses at the moment.</p>`;
+}
+function load() {
+  fetch(API, { headers: { "X-Link": LINK, apikey: window.SUPABASE_KEY }, referrerPolicy: "no-referrer" })
+    .then(r => r.json().catch(() => ({})).then(d => { if (!r.ok) throw new Error(d.error || "HTTP " + r.status); return d; }))
+    .then(show)
+    .catch(e => {
+      // A blip keeps the last list; with nothing on screen yet, say why and
+      // try again in a minute rather than waiting the full ten.
+      if ($("out").querySelector(".card")) return;
+      $("out").innerHTML = `<p class="note">${esc(navigator.onLine ? e.message : "Waiting for the network...")}</p>`;
+      setTimeout(load, 60_000);
+    });
+}
+
+// Scale the stage to the window, letterboxed.
+function fit() {
+  const k = Math.min(innerWidth / 1920, innerHeight / 1080);
+  $("stage").style.transform = `scale(${k}) translate(-50%, -50%)`;
+}
+addEventListener("resize", fit); fit();
+
+load();
+setInterval(load, REFRESH);
+// Back online after a drop: fetch straight away.
+addEventListener("online", load);
+// A fresh start each night, to pick up any change to this page - but only
+// once the site answers, so a kiosk that's lost its network never reloads
+// into the browser's "can't reach this page" (which nothing would undo).
+setInterval(async () => {
+  if (new Date().getHours() !== 3 || performance.now() < 3_600_000) return;
+  try { if ((await fetch("../../version.json?" + Date.now(), { cache: "no-store" })).ok) location.reload(); } catch { /* try again in 15 minutes */ }
+}, 15 * 60_000);
+</script>
+</body>
+</html>

@@ -76,8 +76,9 @@ In **Supabase Studio** only:
 - **Tidying old app pictures:** replaced ones stay in the bucket.
 - **Eventbrite tokens and the staff access code:** `site_secrets` - never in
   the repo. Tokens never reach a browser; the staff code goes into every
-  Book link on the staff course list (`public/courses`), so anyone with a
-  valid course-list link can see it, and into the GSTT staff link in the
+  Book link on the staff course list (`public/courses`) and every QR code
+  on its signage page, so anyone with a valid course-list link (or who
+  scans a code) can see it, and into the GSTT staff link in the
   Tickets pop-up, which anyone on the site can see.
 - Public sign-ups are switched off.
 
@@ -116,7 +117,7 @@ tab; add it to
 `tools/seed.mjs` too. (`apps/` is published as a whole by
 `.github/workflows/pages.yml`, so a new app needs nothing added there.)
 Pages that belong to a board feature (`form.html`,
-`availability.html`, `public/courses/`) aren't apps - though an Apps card
+`availability.html`, `public/courses/` and its 16:9 `signage.html`) aren't apps - though an Apps card
 can point at one: SaIL has a **Room availability** card for
 `availability.html?site=sail&source=monday` while it pilots without the
 Timetable (the user's calls, 2026-12-08 and 2026-12-09). `source=monday`

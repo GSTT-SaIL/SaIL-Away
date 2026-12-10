@@ -331,6 +331,9 @@ async function main() {
   await insert("apps", [
     { title: "Upcoming courses", description: "SaIL's upcoming courses on Eventbrite, for staff to book.",
       url: `${SITE_URL}/public/courses/#${link.token}`, sites: [sail.id], roles: ["admin", "editor", "viewer"], sort: 0 },
+    // The same list for a 16:9 screen or kiosk, a QR code to book on each card (2026-12-10).
+    { title: "Course signage", description: "The next eight courses with a QR code each to book, for a 16:9 screen or kiosk.",
+      url: `${SITE_URL}/public/courses/signage.html#${link.token}`, sites: [sail.id], roles: ["admin", "editor", "viewer"], sort: 0 },
     { title: "ESR", description: "Electronic Staff Record - payslips and leave.", url: "https://my.esr.nhs.uk",
       sites: [sail.id, cssc.id], roles: ["admin", "editor", "viewer"], sort: 1 },
     { title: "Eventbrite organiser", description: "Manage the centre's public listings.", url: "https://www.eventbrite.co.uk",
@@ -344,7 +347,7 @@ async function main() {
     { title: "Room availability", description: "When each SaIL room is booked, by the day, from the Monday facilities board.",
       url: `${SITE_URL}/availability.html?site=sail&source=monday`, sites: [sail.id], roles: ["admin", "editor", "viewer"], sort: 5 },
   ]);
-  console.log("apps: 6");
+  console.log("apps: 7");
   console.log("Done.");
 }
 
