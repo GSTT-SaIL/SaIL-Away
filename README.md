@@ -126,7 +126,12 @@ draws the grid from the site's Monday facilities board instead of its rooms
 `monday_board`): every course's dates but the CANCELLED group's, only the
 rooms in `MONDAY_ROOMS`, whole days, no times; kept 5 minutes. When the
 pilot ends, delete the card, that route, the `source` option and the two
-columns (a new migration).
+columns (a new migration). A **Sherman today** card points at
+`public/sherman/`, a 16:9 lobby screen of today's sessions in the Sherman
+Education Centre (the api's `/sherman/today`, public, title, rooms and
+times only): it reads the Room Bookings 2026 and 2027 boards in Monday's
+Sherman workspace (`SHERMAN_BOARDS`, the Events group only) with SaIL's
+Monday token, kept 2 minutes. A new year's board needs adding there.
 
 - **`apps/sail-certificate/`** - one SaIL course certificate made by hand,
   with optional custom details (bold, bullets), as a PDF. A plain public

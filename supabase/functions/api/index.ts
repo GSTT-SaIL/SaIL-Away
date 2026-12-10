@@ -5,6 +5,7 @@
 // must, picked field by field):
 //   GET  /availability?site=<code>          rooms + when they're busy, nothing else
 //   GET  /availability/monday?site=<code>   the same, from the site's Monday board (temporary)
+//   GET  /sherman/today                      today's Sherman room bookings, for a lobby screen (draft)
 //   GET  /forms/public/<code>               one form's questions
 //   POST /forms/public/<code>               one response, checked against the form
 //   GET  /public/courses/upcoming           the staff course list (X-Link: <token>)
@@ -836,6 +837,68 @@ async function availabilityMonday(url: URL) {
   }
 }
 
+/* Today's bookings in the Sherman Education Centre, for a 16:9 lobby screen
+   (public/sherman/; a draft, the user's ask, 2026-12-10). Read from the
+   Room Bookings 2026 and 2027 boards in Monday's Sherman workspace with
+   SaIL's Monday token: each booking (an item in the Events group - not
+   "Form input for review" or Cancelled) and its dates (subitems: Delivery,
+   Rooms, Start, Finish, Slot). Public, so it sends only the title, rooms
+   and times of today's sessions. Kept 2 minutes. */
+const SHERMAN_BOARDS = ["1900498685", "5095341250"];
+const SHERMAN_TTL = 2 * 60_000;
+const hhmm = (t: string) => {   // "09:00 AM" -> "09:00"
+  const m = String(t || "").match(/^(\d{1,2}):(\d{2})\s*([AP]M)?$/i);
+  if (!m) return "";
+  let h = Number(m[1]) % 12;
+  if (!m[3]) h = Number(m[1]);
+  else if (m[3].toUpperCase() === "PM") h += 12;
+  // Nothing runs before 6am: "12:30 AM" is a lunchtime start typed as AM.
+  if (h < 6) h += 12;
+  return String(h).padStart(2, "0") + ":" + m[2];
+};
+async function shermanToday() {
+  const today = londonToday();
+  const key = "sherman_today_" + today;
+  const { data: cached } = await db.from("cache").select("value,expires").eq("key", key).maybeSingle();
+  if (cached && new Date(cached.expires).getTime() > Date.now()) return json(200, cached.value);
+  const { data: s } = await db.from("sites").select("id").eq("code", "sail").maybeSingle();
+  const site = s ? await siteWithSecrets(s.id) : null;
+  if (!site?.mondayToken) return json(503, { error: "The Monday connection isn't set up." });
+  try {
+    const FIELDS = `cursor items { name group { title } subitems { name column_values(ids: ["timeline", "dropdown", "hour3", "hour_1", "status"]) { id text } } }`;
+    const items: any[] = [];
+    for (const board of SHERMAN_BOARDS) {
+      let page = (await monday(site.mondayToken, `query ($b: [ID!]) { boards(ids: $b) { items_page(limit: 200) { ${FIELDS} } } }`, { b: [board] })).boards?.[0]?.items_page;
+      for (let n = 0; page; n++) {
+        items.push(...(page.items || []));
+        if (!page.cursor || n >= 20) break;
+        page = (await monday(site.mondayToken, `query ($c: String!) { next_items_page(limit: 200, cursor: $c) { ${FIELDS} } }`, { c: page.cursor })).next_items_page;
+      }
+    }
+    const events: { title: string; rooms: string[]; start: string; end: string; slot: string }[] = [];
+    for (const item of items) {
+      if (!/^events$/i.test((item.group?.title || "").trim())) continue;
+      for (const sub of item.subitems || []) {
+        const val = (id: string) => String((sub.column_values || []).find((c: any) => c.id === id)?.text || "");
+        const dates = val("timeline").match(/\d{4}-\d{2}-\d{2}/g) || [];
+        if (!dates.length || today < dates[0] || today > dates[dates.length - 1]) continue;
+        events.push({
+          title: String(item.name || sub.name || "").trim(),
+          rooms: val("dropdown").split(",").map((r) => r.trim()).filter(Boolean),
+          start: hhmm(val("hour3")), end: hhmm(val("hour_1")), slot: val("status"),
+        });
+      }
+    }
+    events.sort((a, b) => (a.start || "99").localeCompare(b.start || "99") || a.title.localeCompare(b.title));
+    const data = { date: today, updated: new Date().toISOString(), events };
+    await db.from("cache").upsert({ key, value: data, expires: new Date(Date.now() + SHERMAN_TTL).toISOString() });
+    return json(200, data);
+  } catch (err) {
+    console.error("Sherman today failed", String(err));
+    return json(502, { error: "Could not load today's bookings from Monday just now." });
+  }
+}
+
 /* ------------------------------------------------------------ public: forms */
 
 async function formByCode(code: string) {
@@ -1009,6 +1072,7 @@ Deno.serve(async (req) => {
   try {
     if (m === "GET" && path === "/availability") return await availability(url);
     if (m === "GET" && path === "/availability/monday") return await availabilityMonday(url);
+    if (m === "GET" && path === "/sherman/today") return await shermanToday();
     if ((r = path.match(/^\/forms\/public\/([^/]+)$/))) {
       const code = decodeURIComponent(r[1]);
       if (m === "GET") return await formGet(code);
