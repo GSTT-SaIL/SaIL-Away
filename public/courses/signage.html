@@ -176,12 +176,28 @@ function load() {
     });
 }
 
-// Scale the stage to the window, letterboxed.
+// Scale the stage to the window, letterboxed. Measured from the page
+// itself (not innerWidth), and checked again every couple of seconds: on
+// the Raspberry Pi kiosk the browser can open the page before its window
+// has gone full screen and not say when it does, which left the stage
+// small in the middle (2026-12-10).
+let fitted = "";
 function fit() {
-  const k = Math.min(innerWidth / 1920, innerHeight / 1080);
-  $("stage").style.transform = `scale(${k}) translate(-50%, -50%)`;
+  const w = document.documentElement.clientWidth || innerWidth, h = document.documentElement.clientHeight || innerHeight;
+  const k = Math.min(w / 1920, h / 1080);
+  const t = `scale(${k}) translate(-50%, -50%)`;
+  if (t !== fitted) { $("stage").style.transform = fitted = t; }
+  if (dbg) dbg.textContent = `window ${innerWidth} x ${innerHeight} · page ${w} x ${h} · screen ${screen.width} x ${screen.height} · pixel ratio ${devicePixelRatio} · scale ${k.toFixed(3)}`;
 }
-addEventListener("resize", fit); fit();
+// ?debug shows the sizes the browser reports, for setting up a screen.
+const dbg = new URLSearchParams(location.search).has("debug")
+  ? document.body.appendChild(Object.assign(document.createElement("div"), { style: "position:fixed;left:0;bottom:0;z-index:9;background:#000;color:#fff;font:16px monospace;padding:6px 10px" }))
+  : null;
+addEventListener("resize", fit);
+addEventListener("load", fit);
+if (window.ResizeObserver) new ResizeObserver(fit).observe(document.documentElement);
+setInterval(fit, 2000);
+fit();
 
 load();
 setInterval(load, REFRESH);
