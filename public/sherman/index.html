@@ -11,7 +11,8 @@
      plain light page, white cards, type doing the work. It fetches every
      2 minutes, keeps the last list through a network drop, marks what's on
      now (with how far through it is), fades what's finished, and turns
-     over at midnight. ?demo=N shows N made-up sessions. -->
+     over at midnight. Needs a secret link after the # (index.html#<token>,
+     the staff course list's links). ?demo=N shows N made-up sessions. -->
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="../../assets/favicon-32.png">
@@ -113,6 +114,9 @@ header h1 { font-size: 72px; font-weight: 700; letter-spacing: -.035em; line-hei
 
 <script>
 const API = window.SUPABASE_URL + "/functions/v1/api/sherman/today";
+// The secret link after the # (the same links as the staff course list):
+// the server sends nothing without a valid one.
+const LINK = (() => { try { return decodeURIComponent(location.hash.slice(1)); } catch { return ""; } })();
 const REFRESH = 2 * 60_000;
 const params = new URLSearchParams(location.search);
 const DEMO = params.has("demo") ? Math.max(0, Math.min(8, Number(params.get("demo")) || 0)) : null;
@@ -194,10 +198,17 @@ function load() {
   if (busy) return;
   busy = true;
   clearTimeout(retry); retry = 0;
-  fetch(API, { headers: { apikey: window.SUPABASE_KEY }, cache: "no-store" })
-    .then(r => r.json().catch(() => ({})).then(d => { if (!r.ok) throw new Error(d.error || "HTTP " + r.status); return d; }))
+  fetch(API, { headers: { "X-Link": LINK, apikey: window.SUPABASE_KEY }, cache: "no-store", referrerPolicy: "no-referrer" })
+    .then(r => r.json().catch(() => ({})).then(d => { if (!r.ok) throw Object.assign(new Error(d.error || "HTTP " + r.status), { status: r.status }); return d; }))
     .then(d => { events = d.events || []; shownFor = d.date || todayISO(); draw(); })
     .catch(e => {
+      // No valid link (or it was switched off): clear the screen and say so.
+      if (e.status === 404) {
+        events = []; shownFor = "";
+        $("out").className = "";
+        $("out").innerHTML = `<p class="note">${esc(e.message)}</p>`;
+        tick(); return;
+      }
       // A blip keeps what's on screen; with nothing yet, say why and try again soon.
       if (shownFor === todayISO()) return;
       $("out").className = "";

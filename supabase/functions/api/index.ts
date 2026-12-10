@@ -5,7 +5,7 @@
 // must, picked field by field):
 //   GET  /availability?site=<code>          rooms + when they're busy, nothing else
 //   GET  /availability/monday?site=<code>   the same, from the site's Monday board (temporary)
-//   GET  /sherman/today                      today's Sherman room bookings, for a lobby screen (draft)
+//   GET  /sherman/today                      today's Sherman room bookings, for a lobby screen (X-Link: a course-list link)
 //   GET  /forms/public/<code>               one form's questions
 //   POST /forms/public/<code>               one response, checked against the form
 //   GET  /public/courses/upcoming           the staff course list (X-Link: <token>)
@@ -842,8 +842,10 @@ async function availabilityMonday(url: URL) {
    Room Bookings 2026 and 2027 boards in Monday's Sherman workspace with
    SaIL's Monday token: each booking (an item in the Events group - not
    "Form input for review" or Cancelled) and its dates (subitems: Delivery,
-   Rooms, Start, Finish, Slot). Public, so it sends only the title, rooms
-   and times of today's sessions. Kept 2 minutes. */
+   Rooms, Start, Finish, Slot). Needs a secret link like the staff course
+   list's (the user's call, 2026-12-10: so the bookings can't be read by
+   anyone who finds the page in this public repo), and sends only the
+   title, rooms and times of today's sessions. Kept 2 minutes. */
 const SHERMAN_BOARDS = ["1900498685", "5095341250"];
 const SHERMAN_TTL = 2 * 60_000;
 const hhmm = (t: string) => {   // "09:00 AM" -> "09:00"
@@ -856,7 +858,8 @@ const hhmm = (t: string) => {   // "09:00 AM" -> "09:00"
   if (h < 6) h += 12;
   return String(h).padStart(2, "0") + ":" + m[2];
 };
-async function shermanToday() {
+async function shermanToday(req: Request) {
+  if (!(await validLink(req))) return json(404, { error: "This link isn't valid. Ask for a new one." });
   const today = londonToday();
   const key = "sherman_today_" + today;
   const { data: cached } = await db.from("cache").select("value,expires").eq("key", key).maybeSingle();
@@ -1011,14 +1014,17 @@ function ticketTypes(ev: any, code: string) {
     });
 }
 
-async function publicCourses(req: Request) {
+// A secret link from pub_courses_links (sent as X-Link): the staff course
+// list, its signage and the Sherman today screen all need one.
+async function validLink(req: Request) {
   const token = String(req.headers.get("X-Link") || "");
-  let ok = false;
-  if (/^[A-Za-z0-9]{32,64}$/.test(token)) {
-    const { data } = await db.from("pub_courses_links").select("expires").eq("token", token).eq("active", true).maybeSingle();
-    ok = !!data && (!data.expires || new Date(data.expires).getTime() > Date.now());
-  }
-  if (!ok) return json(404, { error: "This link isn't valid. Ask for a new one." });
+  if (!/^[A-Za-z0-9]{32,64}$/.test(token)) return false;
+  const { data } = await db.from("pub_courses_links").select("expires").eq("token", token).eq("active", true).maybeSingle();
+  return !!data && (!data.expires || new Date(data.expires).getTime() > Date.now());
+}
+
+async function publicCourses(req: Request) {
+  if (!(await validLink(req))) return json(404, { error: "This link isn't valid. Ask for a new one." });
 
   const { data: cached } = await db.from("cache").select("value,expires").eq("key", "pub_courses_upcoming").maybeSingle();
   if (cached && new Date(cached.expires).getTime() > Date.now()) return json(200, cached.value);
@@ -1072,7 +1078,7 @@ Deno.serve(async (req) => {
   try {
     if (m === "GET" && path === "/availability") return await availability(url);
     if (m === "GET" && path === "/availability/monday") return await availabilityMonday(url);
-    if (m === "GET" && path === "/sherman/today") return await shermanToday();
+    if (m === "GET" && path === "/sherman/today") return await shermanToday(req);
     if ((r = path.match(/^\/forms\/public\/([^/]+)$/))) {
       const code = decodeURIComponent(r[1]);
       if (m === "GET") return await formGet(code);

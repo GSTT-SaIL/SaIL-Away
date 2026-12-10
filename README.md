@@ -127,8 +127,9 @@ draws the grid from the site's Monday facilities board instead of its rooms
 rooms in `MONDAY_ROOMS`, whole days, no times; kept 5 minutes. When the
 pilot ends, delete the card, that route, the `source` option and the two
 columns (a new migration). A **Sherman today** card points at
-`public/sherman/`, a 16:9 lobby screen of today's sessions in the Sherman
-Education Centre (the api's `/sherman/today`, public, title, rooms and
+`public/sherman/#<token>` (a course-list link, so the bookings can't be
+read by anyone who finds the page here), a 16:9 lobby screen of today's sessions in the Sherman
+Education Centre (the api's `/sherman/today`, title, rooms and
 times only): it reads the Room Bookings 2026 and 2027 boards in Monday's
 Sherman workspace (`SHERMAN_BOARDS`, the Events group only) with SaIL's
 Monday token, kept 2 minutes. A new year's board needs adding there.

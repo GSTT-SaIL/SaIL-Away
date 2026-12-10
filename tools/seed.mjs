@@ -349,7 +349,7 @@ async function main() {
     // Today's Sherman Education Centre bookings for a 16:9 lobby screen,
     // from Monday's Sherman workspace (2026-12-10).
     { title: "Sherman today", description: "What's on today in the Sherman Education Centre, room by room, for a 16:9 screen or kiosk.",
-      url: `${SITE_URL}/public/sherman/`, sites: [sail.id], roles: ["admin", "editor", "viewer"], sort: 6 },
+      url: `${SITE_URL}/public/sherman/#${link.token}`, sites: [sail.id], roles: ["admin", "editor", "viewer"], sort: 6 },
   ]);
   console.log("apps: 8");
   console.log("Done.");
