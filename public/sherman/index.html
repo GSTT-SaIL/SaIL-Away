@@ -120,8 +120,13 @@ const DEMO = params.has("demo") ? Math.max(0, Math.min(8, Number(params.get("dem
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const pad = n => String(n).padStart(2, "0");
-const nowHM = () => { const d = new Date(); return pad(d.getHours()) + ":" + pad(d.getMinutes()); };
-const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+// UK time whatever zone the kiosk's clock is set to (a Raspberry Pi is
+// often on UTC, an hour out in summer); the bookings are London times.
+const TZ = "Europe/London";
+const ukParts = () => Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+  .formatToParts(new Date()).map(x => [x.type, x.value]));
+const nowHM = () => { const u = ukParts(); return u.hour + ":" + u.minute; };
+const todayISO = () => { const u = ukParts(); return `${u.year}-${u.month}-${u.day}`; };
 const mins = t => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
 const SLOT = { "AM": "Morning", "PM": "Afternoon", "All Day": "All day", "Meeting": "Meeting" };
 
@@ -161,9 +166,9 @@ function draw() {
 
 // The clock, and which sessions are on now (and how far in) or finished.
 function tick() {
-  const d = new Date(), t = nowHM(), m = d.getHours() * 60 + d.getMinutes();
+  const t = nowHM(), m = mins(t);
   $("clock").textContent = t;
-  $("date").textContent = d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+  $("date").textContent = new Date().toLocaleDateString("en-GB", { timeZone: TZ, weekday: "long", day: "numeric", month: "long" });
   let on = 0;
   document.querySelectorAll(".ev").forEach(el => {
     const e = events[el.dataset.i];
@@ -221,7 +226,7 @@ setInterval(tick, 15_000);
 addEventListener("online", load);
 // A fresh start each night, only once the site answers.
 setInterval(async () => {
-  if (new Date().getHours() !== 3 || performance.now() < 3_600_000) return;
+  if (nowHM().slice(0, 2) !== "03" || performance.now() < 3_600_000) return;
   try { if ((await fetch("../../version.json?" + Date.now(), { cache: "no-store" })).ok) location.reload(); } catch {}
 }, 15 * 60_000);
 </script>
