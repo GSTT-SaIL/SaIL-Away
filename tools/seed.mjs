@@ -334,6 +334,9 @@ async function main() {
     // The same list for a 16:9 screen or kiosk, a QR code to book on each card (2026-12-10).
     { title: "Course signage", description: "The next eight courses with a QR code each to book, for a 16:9 screen or kiosk.",
       url: `${SITE_URL}/public/courses/signage.html#${link.token}`, sites: [sail.id], roles: ["admin", "editor", "viewer"], sort: 0 },
+    // The A4 course flyer - FlyerGen Multi filled from the same list (2026-12-13).
+    { title: "SaIL Course Flyer", description: "An A4 flyer of the next six SaIL courses, filled from Eventbrite, with one QR code to the staff course list.",
+      url: `${SITE_URL}/public/courses/flyer.html#${link.token}`, sites: [sail.id], roles: ["admin", "editor", "viewer"], sort: 0 },
     { title: "ESR", description: "Electronic Staff Record - payslips and leave.", url: "https://my.esr.nhs.uk",
       sites: [sail.id, cssc.id], roles: ["admin", "editor", "viewer"], sort: 1 },
     { title: "Eventbrite organiser", description: "Manage the centre's public listings.", url: "https://www.eventbrite.co.uk",
@@ -351,7 +354,7 @@ async function main() {
     { title: "Sherman today", description: "What's on today in the Sherman Education Centre, room by room, for a 16:9 screen or kiosk.",
       url: `${SITE_URL}/public/sherman/#${link.token}`, sites: [sail.id], roles: ["admin", "editor", "viewer"], sort: 6 },
   ]);
-  console.log("apps: 8");
+  console.log("apps: 9");
   console.log("Done.");
 }
 
