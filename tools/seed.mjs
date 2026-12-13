@@ -331,6 +331,9 @@ async function main() {
   await insert("apps", [
     { title: "Upcoming courses", description: "SaIL's upcoming courses on Eventbrite, for staff to book.",
       url: `${SITE_URL}/public/courses/#${link.token}`, sites: [sail.id], roles: ["admin", "editor", "viewer"], sort: 0 },
+    // The public course list: no link, public tickets only, no staff code (2026-12-13).
+    { title: "Upcoming courses (public)", description: "SaIL's upcoming courses anyone can book on Eventbrite: public tickets only, no staff discount.",
+      url: `${SITE_URL}/public/upcoming/`, sites: [sail.id], roles: ["admin", "editor", "viewer"], sort: 0 },
     // The same list for a 16:9 screen or kiosk, a QR code to book on each card (2026-12-10).
     { title: "Course signage", description: "The next eight courses with a QR code each to book, for a 16:9 screen or kiosk.",
       url: `${SITE_URL}/public/courses/signage.html#${link.token}`, sites: [sail.id], roles: ["admin", "editor", "viewer"], sort: 0 },
@@ -354,7 +357,7 @@ async function main() {
     { title: "Sherman today", description: "What's on today in the Sherman Education Centre, room by room, for a 16:9 screen or kiosk.",
       url: `${SITE_URL}/public/sherman/#${link.token}`, sites: [sail.id], roles: ["admin", "editor", "viewer"], sort: 6 },
   ]);
-  console.log("apps: 9");
+  console.log("apps: 10");
   console.log("Done.");
 }
 
