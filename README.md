@@ -118,7 +118,8 @@ tab; add it to
 `.github/workflows/pages.yml`, so a new app needs nothing added there.)
 **`public/courses/flyer.html#<token>`** (the user's ask, 2026-12-13) is
 SaIL FlyerGen Multi (GSTT-SaIL/SaIL-FlyerGen-Multi) fed by the course list:
-the next six courses with places, read like the signage page, with one
+up to six of the next 15 courses with places, ticked in the left panel
+(the first six to start), read like the signage page, with one
 "Scan to book" code that opens the staff course list with the same link -
 so a printed flyer's code keeps working after its courses have passed, and
 stops when that link is switched off. Give flyers a link of their own.

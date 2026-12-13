@@ -6,8 +6,8 @@
 <title>Upcoming Courses - Flyer</title>
 <!-- The staff course list as a printable A4 flyer (the user's ask,
      2026-12-13): SaIL FlyerGen Multi (GSTT-SaIL/SaIL-FlyerGen-Multi), but
-     the courses aren't typed in - they're the next six that can still be
-     booked, pulled from Eventbrite the way the signage page does (the same
+     the courses aren't typed in - they're picked (up to six, the first six
+     ticked to start) from the next 15 that can still be booked, pulled from Eventbrite the way the signage page does (the same
      secret link, flyer.html#<token>, and the same /public/courses/upcoming).
      The one "Scan to book" code opens the staff course list itself
      (public/courses/#<token>, with the same link), so a printed flyer never
@@ -645,7 +645,11 @@
 
   /* ── Flyer page additions (public/courses/flyer.html) ── */
   .course-list { display: flex; flex-direction: column; gap: 8px; list-style: none; }
-  .course-list li { padding: 10px 12px; border: 1px solid #f0e0ea; border-radius: 8px; background: #fdfbfc; font-size: 12px; line-height: 1.35; }
+  .course-list label { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid #f0e0ea; border-radius: 8px;
+    background: #fdfbfc; font-size: 12px; line-height: 1.35; cursor: pointer; transition: border-color .15s, background .15s; }
+  .course-list label:has(input:checked) { border-color: var(--magenta); background: #fff; box-shadow: 0 0 0 1px var(--magenta) inset; }
+  .course-list label:has(input:disabled) { opacity: .5; cursor: default; }
+  .course-list input { flex: none; width: 16px; height: 16px; margin-top: 1px; accent-color: var(--magenta); cursor: inherit; }
   .course-list b { display: block; font-size: 13px; color: var(--ink); }
   .course-list span { color: #8d6c7f; }
   .status { font-size: 12px; color: #8d6c7f; line-height: 1.4; }
@@ -769,6 +773,9 @@ const API = window.SUPABASE_URL + "/functions/v1/api/public/courses/upcoming";
 const LINK = (() => { try { return decodeURIComponent(location.hash.slice(1)); } catch { return ""; } })();
 // The staff course list, with this page's link: what the flyer's code opens.
 const BOOK_URL = new URL("./", location.href).href + "#" + LINK;
+// The next 15 with places to choose from, up to six of them on the flyer
+// (the user's ask, 2026-12-13); the first six start ticked.
+const OFFER = 15;
 const SHOW = 6;
 
 const TITLE_MAX_LINES = 4;
@@ -808,6 +815,8 @@ const transparentPixel = "data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=
 let backgroundLoadToken = 0;
 let descriptionSizeStep = 0;
 let courses = [];
+let picked = new Set();   // the ticked courses, by their Eventbrite link
+const chosen = () => courses.filter(c => picked.has(c.url));
 
 /* ── Courses from Eventbrite ── */
 
@@ -853,26 +862,47 @@ function setStatus(text, error) {
   $("status").classList.toggle("is-error", !!error);
 }
 
-// The next six that can still be booked (a full course is left out), as on
-// the signage page.
+// The next 15 that can still be booked (a full course is left out, as on
+// the signage page), each with a tick box; the flyer shows the ticked ones
+// in date order. Refresh keeps the ticks on courses still listed.
 function show(d) {
-  courses = (d.courses || []).filter(c => !c.sold_out && c.url && c.start && c.end).slice(0, SHOW);
+  courses = (d.courses || []).filter(c => !c.sold_out && c.url && c.start && c.end).slice(0, OFFER);
+  const kept = new Set(courses.filter(c => picked.has(c.url)).map(c => c.url));
+  picked = kept.size ? kept : new Set(courses.slice(0, SHOW).map(c => c.url));
   if (!courses.length) {
-    courseGrid.innerHTML = `<p class="grid-note">No upcoming courses at the moment.</p>`;
     $("course-list").innerHTML = "";
     setStatus("Eventbrite has no upcoming courses with places just now.");
-    downloadImageBtn.disabled = true;
+    drawCourses();
     return;
   }
-  courseGrid.innerHTML = courses.map(cardHTML).join("");
-  $("course-list").innerHTML = courses.map(c =>
-    `<li><b>${esc(c.name)}</b><span>${esc(shortDay(at(c.start)))} · ${esc(shortPlace(c))}</span></li>`).join("");
+  $("course-list").innerHTML = courses.map((c, i) =>
+    `<li><label><input type="checkbox" data-i="${i}"${picked.has(c.url) ? " checked" : ""}>
+      <div><b>${esc(c.name)}</b><span>${esc(shortDay(at(c.start)))} · ${esc(time(at(c.start)))} · ${esc(shortPlace(c))}</span></div></label></li>`).join("");
   const when = d.updated ? new Date(d.updated).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "";
-  setStatus(`The next ${courses.length === 1 ? "course" : courses.length + " courses"} with places, from Eventbrite${when ? " (as of " + when + ")" : ""}.`);
+  updatedAt = when ? " (as of " + when + ")" : "";
+  drawCourses();
+}
+let updatedAt = "";
+
+// The ticked courses onto the flyer, in FlyerGen Multi's layout for that
+// many cards; at six, the rest can't be ticked.
+function drawCourses() {
+  const on = chosen();
+  courseGrid.innerHTML = on.length ? on.map(cardHTML).join("")
+    : `<p class="grid-note">${courses.length ? "Tick up to six courses to put on the flyer." : "No upcoming courses at the moment."}</p>`;
+  $("course-list").querySelectorAll("input").forEach(box => { box.disabled = !box.checked && on.length >= SHOW; });
+  if (courses.length) setStatus(`The next ${courses.length === 1 ? "course" : courses.length + " courses"} with places, from Eventbrite${updatedAt}. ${on.length} of up to ${SHOW} ticked.`);
   layoutCards();
   courseGrid.querySelectorAll(".course-card").forEach(applyDescriptionClamp);
-  downloadImageBtn.disabled = false;
+  downloadImageBtn.disabled = !on.length;
 }
+
+$("course-list").addEventListener("change", e => {
+  const c = courses[e.target.dataset.i];
+  if (!c) return;
+  if (e.target.checked) picked.add(c.url); else picked.delete(c.url);
+  drawCourses();
+});
 
 function load() {
   refreshBtn.disabled = true;
@@ -1111,7 +1141,7 @@ async function downloadFlyerImage() {
     msg.textContent = "Could not make the flyer image: " + e.message;
     msg.classList.add("is-error");
   } finally {
-    downloadImageBtn.disabled = !courses.length;
+    downloadImageBtn.disabled = !chosen().length;
   }
 }
 
