@@ -9,6 +9,7 @@
 //   GET  /forms/public/<code>               one form's questions
 //   POST /forms/public/<code>               one response, checked against the form
 //   GET  /public/courses/upcoming           the staff course list (X-Link: <token>)
+//   GET  /public/courses/open               the public course list: public tickets only, no staff code
 // Signed in (Authorization: Bearer <the person's token>):
 //   GET  /eventbrite/events?site=           upcoming events and sign-ups
 //   GET  /eventbrite/events/<id>/attendees?site=
@@ -1023,47 +1024,72 @@ async function validLink(req: Request) {
   return !!data && (!data.expires || new Date(data.expires).getTime() > Date.now());
 }
 
-async function publicCourses(req: Request) {
-  if (!(await validLink(req))) return json(404, { error: "This link isn't valid. Ask for a new one." });
+// SaIL's live upcoming events, with venue and ticket types, from Eventbrite.
+async function liveEvents(site: any) {
+  const org = await orgOf(site.token, site.org);
+  const events: any[] = [];
+  for (let page = 1; page <= 20; page++) {
+    const d = await ebGet(site.token, `/organizations/${org}/events/`, { status: "live", time_filter: "current_future",
+      order_by: "start_asc", expand: "venue,ticket_availability,ticket_classes", page_size: "50", page: String(page) });
+    events.push(...(d.events || []));
+    if (!d.pagination?.has_more_items) break;
+  }
+  return events;
+}
 
-  const { data: cached } = await db.from("cache").select("value,expires").eq("key", "pub_courses_upcoming").maybeSingle();
+// One course card's fields - the same for both lists. `code` is the staff
+// code to show hidden free tickets with (the staff list), or "" (the public
+// list: public tickets only, and the plain Eventbrite link).
+function courseCard(x: any, code: string) {
+  const ta = x.ticket_availability || {}, lo = ta.minimum_ticket_price || {}, hi = ta.maximum_ticket_price || {};
+  const tickets = ticketTypes(x, code);
+  // Full and the price come from the tickets this list shows (which can
+  // include hidden staff ones), so the card never says Full while its list
+  // shows places; Eventbrite's own summary only when it sent no tickets.
+  const prices = tickets.map((t: any) => t.price);
+  return {
+    name: x.name?.text || "", summary: x.summary || "", start: x.start?.local || "", end: x.end?.local || "",
+    online: !!x.online_event, venue: x.venue?.name || "", url: code ? staffLink(x, code) : String(x.url || ""), image: x.logo?.url || "",
+    sold_out: tickets.length ? tickets.every((t: any) => t.status === "full") : !!ta.is_sold_out,
+    price_min: tickets.length ? Math.min(...prices) : Number(lo.major_value || 0),
+    price_max: tickets.length ? Math.max(...prices) : Number(hi.major_value || 0),
+    tickets,
+  };
+}
+
+// The course list, kept COURSES_TTL under `key`; `build` makes it from the events.
+async function courseList(key: string, build: (events: any[], site: any) => any[]) {
+  const { data: cached } = await db.from("cache").select("value,expires").eq("key", key).maybeSingle();
   if (cached && new Date(cached.expires).getTime() > Date.now()) return json(200, cached.value);
 
   const { data: s } = await db.from("sites").select("id").eq("code", "sail").maybeSingle();
   const site = s ? await siteWithSecrets(s.id) : null;
   if (!site?.token) return json(503, { error: "The course list isn't set up yet." });
   try {
-    const org = await orgOf(site.token, site.org);
-    const events: any[] = [];
-    for (let page = 1; page <= 20; page++) {
-      const d = await ebGet(site.token, `/organizations/${org}/events/`, { status: "live", time_filter: "current_future",
-        order_by: "start_asc", expand: "venue,ticket_availability,ticket_classes", page_size: "50", page: String(page) });
-      events.push(...(d.events || []));
-      if (!d.pagination?.has_more_items) break;
-    }
-    const courses = events.map((x) => {
-      const ta = x.ticket_availability || {}, lo = ta.minimum_ticket_price || {}, hi = ta.maximum_ticket_price || {};
-      const tickets = ticketTypes(x, site.staffCode);
-      // Full and the price come from the tickets this page lists (which can
-      // include hidden staff ones), so the card never says Full while its list
-      // shows places; Eventbrite's own summary only when it sent no tickets.
-      const prices = tickets.map((t: any) => t.price);
-      return {
-        name: x.name?.text || "", summary: x.summary || "", start: x.start?.local || "", end: x.end?.local || "",
-        online: !!x.online_event, venue: x.venue?.name || "", url: staffLink(x, site.staffCode), image: x.logo?.url || "",
-        sold_out: tickets.length ? tickets.every((t: any) => t.status === "full") : !!ta.is_sold_out,
-        price_min: tickets.length ? Math.min(...prices) : Number(lo.major_value || 0),
-        price_max: tickets.length ? Math.max(...prices) : Number(hi.major_value || 0),
-        tickets,
-      };
-    });
-    const data = { updated: new Date().toISOString(), courses };
-    await db.from("cache").upsert({ key: "pub_courses_upcoming", value: data, expires: new Date(Date.now() + COURSES_TTL).toISOString() });
+    const data = { updated: new Date().toISOString(), courses: build(await liveEvents(site), site) };
+    await db.from("cache").upsert({ key, value: data, expires: new Date(Date.now() + COURSES_TTL).toISOString() });
     return json(200, data);
   } catch (err) {
-    console.error("Public course list failed", String(err));
+    console.error("Course list failed", key, String(err));
     return json(502, { error: "The course list could not be loaded just now." });
   }
+}
+
+async function publicCourses(req: Request) {
+  if (!(await validLink(req))) return json(404, { error: "This link isn't valid. Ask for a new one." });
+  return courseList("pub_courses_upcoming", (events, site) => events.map((x) => courseCard(x, site.staffCode)));
+}
+
+// The public course list (public/upcoming/, the user's ask, 2026-12-13): no
+// link needed, so it's for anyone. Never the staff code - the plain
+// Eventbrite link, and only the tickets anyone can see. An event with no
+// public ticket (internal, staff-only tickets) is left out, and so is an
+// invite-only one; an unlisted ("private") event with public tickets stays -
+// the user's call, 2026-12-13: all of SaIL's public courses are unlisted.
+async function openCourses() {
+  return courseList("pub_courses_open", (events) => events
+    .filter((x) => !x.invite_only && (x.ticket_classes || []).some((t: any) => !t.hidden))
+    .map((x) => courseCard(x, "")));
 }
 
 /* ------------------------------------------------------------ routing */
@@ -1085,6 +1111,7 @@ Deno.serve(async (req) => {
       if (m === "POST") return await formPost(req, code);
     }
     if (m === "GET" && path === "/public/courses/upcoming") return await publicCourses(req);
+    if (m === "GET" && path === "/public/courses/open") return await openCourses();
     if (m === "GET" && path === "/eventbrite/events") return await ebEvents(req, url);
     if (m === "GET" && path === "/eventbrite/certificates") return await ebCertificates(req, url);
     if (m === "GET" && (r = path.match(/^\/eventbrite\/events\/([^/]+)\/attendees$/))) return await ebAttendees(req, url, r[1]);

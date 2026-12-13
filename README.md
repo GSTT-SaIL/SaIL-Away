@@ -116,6 +116,13 @@ never a copy. Its card is a row in `apps` (Apps page, Edit) pointing at
 tab; add it to
 `tools/seed.mjs` too. (`apps/` is published as a whole by
 `.github/workflows/pages.yml`, so a new app needs nothing added there.)
+**`public/upcoming/`** (the user's ask, 2026-12-13) is the staff course
+list for anyone - no link. The api's `/public/courses/open` sends only
+courses with a ticket anyone can buy, only those tickets, and the plain
+Eventbrite link, never the staff code. Courses with internal (hidden)
+tickets only, and invite-only ones, are left out; unlisted ("private")
+Eventbrite events with public tickets stay in, as all of SaIL's are
+(the user's call). Kept 5 minutes, apart from the staff list's cache.
 **`public/courses/flyer.html#<token>`** (the user's ask, 2026-12-13) is
 SaIL FlyerGen Multi (GSTT-SaIL/SaIL-FlyerGen-Multi) fed by the course list:
 up to six of the next 15 courses with places, ticked in the left panel
@@ -124,7 +131,7 @@ up to six of the next 15 courses with places, ticked in the left panel
 so a printed flyer's code keeps working after its courses have passed, and
 stops when that link is switched off. Give flyers a link of their own.
 Pages that belong to a board feature (`form.html`,
-`availability.html`, `public/courses/`, its 16:9 `signage.html` and its printable `flyer.html`) aren't apps - though an Apps card
+`availability.html`, `public/courses/`, its 16:9 `signage.html` and its printable `flyer.html`, and the public `public/upcoming/`) aren't apps - though an Apps card
 can point at one: SaIL has a **Room availability** card for
 `availability.html?site=sail&source=monday` while it pilots without the
 Timetable (the user's calls, 2026-12-08 and 2026-12-09). `source=monday`

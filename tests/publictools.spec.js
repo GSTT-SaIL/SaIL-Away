@@ -43,3 +43,24 @@ test("courses: the flyer's code opens the staff course list with the same link",
   expect(target).toMatch(/\/public\/courses\/#z{40}$/);
   await expect(page.locator("#programme-qr svg")).toHaveCount(1);
 });
+
+// The public course list (public/upcoming/): no link, public tickets only,
+// never the staff code.
+const OPEN = `${process.env.SUPABASE_URL}/functions/v1/api/public/courses/open`;
+test("courses: the public list needs no link and never carries the staff code", async ({ request }) => {
+  const res = await request.get(OPEN, { headers: { apikey: process.env.SUPABASE_PUBLISHABLE_KEY } });
+  expect([200, 502, 503]).toContain(res.status());
+  if (!res.ok()) return;
+  const d = await res.json();
+  for (const c of d.courses) {
+    expect(c.url).not.toMatch(/discount=/);
+    expect(c.tickets.length).toBeGreaterThan(0);
+  }
+});
+
+test("courses: the public page lists courses with plain Eventbrite links", async ({ page }) => {
+  await page.goto("public/upcoming/");
+  await expect(page.locator("#count")).toHaveText(/\d+ of \d+ course/, { timeout: 30_000 });
+  expect(await page.locator("a.book").count()).toBeGreaterThan(0);
+  for (const href of await page.locator("a.book").evaluateAll(a => a.map(x => x.href))) expect(href).not.toMatch(/discount=/);
+});

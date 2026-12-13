@@ -341,6 +341,8 @@ reduced motion.
   and tickets as small grey pills. The top is just the SaIL logo, large and
   centred - no visible title, intro or staff-ticket notice (the title stays
   for screen readers). On a phone each card's photo goes across its top.
+- **The public course list** (`public/upcoming/`) is the staff course
+  list's page and look unchanged - only its data differs.
 - **The course flyer** (`public/courses/flyer.html`) keeps SaIL FlyerGen
   Multi's look unchanged (Manrope, the magenta diamond, white cards with a
   date tile, its colours and the shared photo library), not the board's: it's
