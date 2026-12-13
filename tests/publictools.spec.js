@@ -27,3 +27,19 @@ test("courses: the page says so when the link is wrong", async ({ page }) => {
   await expect(page.locator("#out")).toContainText("isn't valid");
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
 });
+
+// The printable flyer (public/courses/flyer.html#<token>): the same list,
+// the next six with places, one code that opens the course list itself.
+test("courses: the flyer says so when the link is wrong, and can't be downloaded", async ({ page }) => {
+  await page.goto("public/courses/flyer.html#" + "y".repeat(40));
+  await expect(page.locator("#status")).toContainText("isn't valid");
+  await expect(page.locator("#download-image-btn")).toBeDisabled();
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+});
+
+test("courses: the flyer's code opens the staff course list with the same link", async ({ page }) => {
+  await page.goto("public/courses/flyer.html#" + "z".repeat(40));
+  const target = await page.evaluate(() => BOOK_URL);
+  expect(target).toMatch(/\/public\/courses\/#z{40}$/);
+  await expect(page.locator("#programme-qr svg")).toHaveCount(1);
+});

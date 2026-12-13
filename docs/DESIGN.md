@@ -341,6 +341,11 @@ reduced motion.
   and tickets as small grey pills. The top is just the SaIL logo, large and
   centred - no visible title, intro or staff-ticket notice (the title stays
   for screen readers). On a phone each card's photo goes across its top.
+- **The course flyer** (`public/courses/flyer.html`) keeps SaIL FlyerGen
+  Multi's look unchanged (Manrope, the magenta diamond, white cards with a
+  date tile, its colours and the shared photo library), not the board's: it's
+  the same printed flyer, only filled from Eventbrite. The meta row under
+  each card shows the day and times beside the date tile.
 - **The SaIL certificate** (`js/certificate/certpdf.js` - a PDF, and the
   same page on a canvas for previews) follows the brand certificate
   template, with the user's changes (2026-12-02): the magenta block's

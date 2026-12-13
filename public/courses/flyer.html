@@ -1,0 +1,1140 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Upcoming Courses - Flyer</title>
+<!-- The staff course list as a printable A4 flyer (the user's ask,
+     2026-12-13): SaIL FlyerGen Multi (GSTT-SaIL/SaIL-FlyerGen-Multi), but
+     the courses aren't typed in - they're the next six that can still be
+     booked, pulled from Eventbrite the way the signage page does (the same
+     secret link, flyer.html#<token>, and the same /public/courses/upcoming).
+     The one "Scan to book" code opens the staff course list itself
+     (public/courses/#<token>, with the same link), so a printed flyer never
+     goes out of date. You pick the title and the background, then download
+     a JPEG. Not for search engines. -->
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="../../assets/favicon-32.png">
+<script src="../../js/config.js"></script>
+<script src="../../js/vendor/qrcode-generator.min.js"></script>
+<script src="../../js/vendor/html-to-image.min.js"></script>
+<style>
+  /* Fonts are served from this folder rather than Google Fonts on purpose:
+     html-to-image can only inline @font-face rules it can read, and a
+     cross-origin stylesheet gives it nothing. Without them the exported image
+     silently fell back to Georgia/Arial while keeping the widths measured from
+     the real fonts, which truncated the date and location. */
+  @font-face {
+    font-family: 'Manrope';
+    src: url('fonts/manrope-variable-latin.woff2') format('woff2');
+    font-weight: 200 800;
+    font-style: normal;
+    font-display: swap;
+  }
+
+  @font-face {
+    font-family: 'Instrument Serif';
+    src: url('fonts/instrument-serif-italic-latin.woff2') format('woff2');
+    font-weight: 400;
+    font-style: italic;
+    font-display: swap;
+  }
+
+  /* ── Reset ── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --magenta: #d6168c;
+    --pink-2:  #ec5fa9;
+    --ink:     #1a0f1f;
+    --soft:    #4a3f50;
+  }
+
+  /* ── Generator shell ── */
+  body {
+    font-family: 'Manrope', system-ui, sans-serif;
+    background: #f5eef3;
+    color: var(--ink);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .generator-header {
+    background: var(--magenta);
+    color: #fff;
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+
+  .generator-header h1 {
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+
+  .generator-body {
+    display: grid;
+    grid-template-columns: 360px 1fr;
+    gap: 0;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* ── Sidebar form ── */
+  .sidebar {
+    background: #fff;
+    border-right: 1px solid #e8d8e3;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .sidebar-fields {
+    padding: 28px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    flex: 1;
+  }
+
+  .sidebar h2 {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--magenta);
+    border-bottom: 1px solid #f0e0ea;
+    padding-bottom: 8px;
+  }
+
+  .course-group[hidden] { display: none; }
+
+  .course-group {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 16px;
+    background: #fdfbfc;
+    border: 1px solid #f0e0ea;
+    border-radius: 10px;
+  }
+
+  .course-group h3 {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--magenta);
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .field label {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--soft);
+  }
+
+  .field-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .field-label-row label {
+    margin: 0;
+  }
+
+  .text-size-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .text-size-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: #8d6c7f;
+    text-transform: uppercase;
+  }
+
+  .text-size-btn {
+    width: 24px;
+    height: 24px;
+    border: 1px solid #e0ccd8;
+    border-radius: 999px;
+    background: #fff;
+    color: var(--magenta);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .text-size-btn:hover {
+    border-color: var(--magenta);
+    background: #f9f4f7;
+  }
+
+  .text-size-btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  .field input,
+  .field textarea {
+    border: 1.5px solid #e0ccd8;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-family: inherit;
+    font-size: 13px;
+    color: var(--ink);
+    background: #fdfbfc;
+    transition: border-color 0.15s, box-shadow 0.15s;
+    outline: none;
+    width: 100%;
+  }
+
+  .course-group .field input {
+    background: #fff;
+  }
+
+  .field input:focus,
+  .field textarea:focus {
+    border-color: var(--magenta);
+    box-shadow: 0 0 0 3px rgba(214,22,140,0.12);
+  }
+
+  .bg-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+
+  /* The photo library keeps growing: show about four rows, then scroll.
+     The padding keeps the selected ring from being clipped. */
+  #bg-grid {
+    grid-auto-rows: max-content;   /* or the rows squash to fit instead of scrolling */
+    max-height: 228px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    padding: 4px;
+    margin: -4px;
+  }
+
+  .color-grid {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 6px;
+  }
+
+  .color-swatch {
+    aspect-ratio: 1;
+    border-radius: 6px;
+  }
+
+  .bg-thumb {
+    aspect-ratio: 3/2;
+    border-radius: 6px;
+    border: 2px solid transparent;
+    background-size: cover;
+    background-position: center;
+    background-clip: padding-box;
+    background-color: #f0e0ea;
+    cursor: pointer;
+    padding: 0;
+    transition: border-color 0.15s, opacity 0.15s;
+    overflow: hidden;
+  }
+
+  .bg-thumb:hover { opacity: 0.85; }
+
+  .bg-thumb.selected {
+    border-color: var(--magenta);
+    box-shadow: 0 0 0 2px rgba(214,22,140,0.25);
+  }
+
+  .bg-upload-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: #f0e0ea;
+    color: var(--magenta);
+  }
+
+  .bg-upload-btn svg { pointer-events: none; }
+
+  .field .hint {
+    font-size: 11px;
+    color: #a090a0;
+    line-height: 1.4;
+  }
+
+  .field .hint.is-error {
+    color: #A81765;
+    font-weight: 700;
+  }
+
+  .btn-row {
+    margin-top: auto;
+    padding-top: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .btn {
+    display: block;
+    width: 100%;
+    padding: 12px;
+    border: none;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: center;
+    transition: opacity 0.15s;
+  }
+
+  .btn:hover { opacity: 0.88; }
+
+  .btn-primary {
+    background: var(--magenta);
+    color: #fff;
+  }
+
+  .btn-secondary {
+    background: #f0e0ea;
+    color: var(--magenta);
+  }
+
+  /* ── Preview area ── */
+  .preview-area {
+    display: flex;
+    align-items: safe center;
+    justify-content: safe center;
+    padding: 40px;
+    background: #3b3b3b;
+    overflow: auto;
+    height: 100%;
+  }
+
+  /* Wraps .flyer so its layout box matches the scaled-down visual size on
+     narrow screens — a CSS transform shrinks only the paint, not the box a
+     flex parent centers against, which is what threw the flyer off-centre. */
+  .flyer-scale-wrap {
+    flex-shrink: 0;
+    width: fit-content;
+    height: fit-content;
+  }
+
+  .flyer {
+    width: 297mm;
+    height: 210mm;
+    background: #fff;
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 32px 80px -18px rgba(0, 0, 0, 0.45), 0 18px 42px -20px rgba(214, 22, 140, 0.3);
+    flex-shrink: 0;
+  }
+
+  .bg-layer {
+    position: absolute;
+    inset: 0;
+    background: #FCE0EB;
+    overflow: hidden;
+    z-index: 0;
+  }
+
+  .bg-layer img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    filter: blur(6px) saturate(1.15);
+    transform: scale(1.08);
+  }
+
+  /* ── Hero diamond, bled off the top-left corner ── */
+  .diamond-mega {
+    position: absolute;
+    left: 40mm;
+    top: 21mm;
+    width: 180mm;
+    height: 180mm;
+    transform: translate(-50%, -50%) rotate(45deg);
+    background: linear-gradient(135deg, var(--magenta) 0%, var(--pink-2) 100%);
+    border-radius: 15.7mm;
+    filter: drop-shadow(0 7mm 10.5mm rgba(214, 22, 140, 0.4));
+    z-index: 1;
+  }
+
+  /* ── Programme title + logo, centred between the top edge and the course grid ── */
+  .programme-title-wrap {
+    position: absolute;
+    left: 10.5mm;
+    /* 7mm clear above and below, still centred on the 56mm header band. */
+    top: 7mm;
+    height: 42mm;
+    width: 114mm;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    /* Backstop for a title so long it bottoms out the autofit in app.js —
+       clip it here rather than let it run over the logo. */
+    overflow: hidden;
+  }
+
+  .programme-title-wrap h1 {
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -0.02em;
+    color: #fff;
+    font-size: 42px;
+  }
+
+  .logo-wrap {
+    position: absolute;
+    top: 0;
+    right: 10.5mm;
+    height: 56mm;
+    width: 79mm;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+  }
+
+  .logo-wrap img {
+    width: 100%;
+    height: auto;
+    display: block;
+    filter: drop-shadow(0 4px 12px rgba(0,0,0,0.15));
+  }
+
+  /* ── Course grid ── */
+  /* layoutCards() in app.js places the cards. Their text is always at its
+     six-card size; fewer cards are scaled up as a whole, like a photo, or
+     reshaped where there's no room to scale. */
+  .course-grid {
+    position: absolute;
+    left: 10.5mm;
+    right: 10.5mm;
+    top: 56mm;
+    bottom: 10.5mm;
+    z-index: 4;
+  }
+
+  .course-card[hidden] { display: none; }
+
+  .course-card {
+    position: absolute;
+    left: 0;
+    top: 0;
+    transform-origin: top left;
+    box-sizing: border-box;
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 0 0 1px #D8DDE0, 0 2px 4px rgba(33,43,50,.04), 0 12px 28px rgba(33,43,50,.05);
+    padding: 5mm 5.3mm;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* Booking QR: a white ticket left of the title, centred in the 56mm header
+     band so it shares the title's vertical centre. */
+  .qr-mini {
+    position: absolute;
+    left: 10.5mm;
+    top: 0;
+    height: 56mm;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+  }
+
+  .qr-mini.is-empty { visibility: hidden; }
+
+  .qr-card {
+    background: #fff;
+    border-radius: 12px;
+    padding: 2.8mm 2.8mm 2.2mm;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.6mm;
+    box-shadow: 0 2px 4px rgba(90, 10, 55, .12), 0 10px 24px rgba(90, 10, 55, .22);
+  }
+
+  /* The card's 2.8mm padding is the quiet zone: scanners need ~4 clear
+     modules around the symbol, and nothing may clip the finder patterns. */
+  .qr-mini-box {
+    width: 22mm;
+    height: 22mm;
+  }
+
+  .qr-mini-box svg { width: 100% !important; height: 100% !important; display: block; }
+
+  /* QR card (27.6mm) plus a 6mm gap before the title. */
+  .flyer.has-qr .programme-title-wrap {
+    left: 44mm;
+    width: 82mm;
+  }
+
+  .qr-mini-label {
+    font-size: 8.5px;
+    font-weight: 800;
+    letter-spacing: 0.09em;
+    line-height: 1;
+    text-align: center;
+    text-transform: uppercase;
+    color: var(--magenta);
+  }
+
+  /* Faint SaIL diamond tucked into the bottom-right corner, behind the text. */
+  .card-diamond {
+    position: absolute;
+    right: -46px;
+    bottom: -46px;
+    width: 140px;
+    height: 140px;
+    border-radius: 22px;
+    background: #FDEEF5;
+    transform: rotate(45deg);
+    pointer-events: none;
+  }
+
+  .card-head,
+  .course-desc,
+  .card-meta { position: relative; }
+
+  .card-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    flex-shrink: 0;
+  }
+
+  /* The date as a solid block beside the title, when app.js can read a day
+     and month out of the date field; otherwise it stays in the meta row. */
+  .date-tile {
+    flex-shrink: 0;
+    width: 58px;
+    height: 64px;
+    border-radius: 12px;
+    background: var(--magenta);
+    color: #fff;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .course-card.has-date-tile .date-tile { display: flex; }
+  .course-card.has-date-tile .card-meta-date { display: none; }
+
+  .date-tile-day {
+    font-size: 28px;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.02em;
+  }
+
+  .date-tile-month {
+    margin-top: 4px;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+  }
+
+  .course-title {
+    font-weight: 800;
+    font-size: 19px;
+    line-height: 1.2;
+    color: var(--ink);
+    margin-top: 2px;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  /* Takes all the space left between the title and the meta row. The line
+     clamp is set from that measured height in app.js so the text is cut at a
+     line boundary rather than sliced through the middle of one. */
+  .course-desc {
+    font-size: var(--course-desc-size, 14px);
+    line-height: 1.4;
+    color: #4C6272;
+    margin-top: 3.5mm;
+    margin-bottom: 2.6mm;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .course-desc.is-empty { display: none; }
+
+  .card-meta {
+    border-top: 1px solid #D8DDE0;
+    /* auto keeps the row pinned to the bottom when there's no description to
+       grow into the gap. */
+    margin-top: auto;
+    padding-top: 2.6mm;
+    /* Date above location rather than side by side: at this text size a
+       long date and a long venue don't both fit across one card. */
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1.2mm;
+    flex-shrink: 0;
+  }
+
+  .card-meta-item {
+    display: flex;
+    align-items: center;
+    gap: 1.8mm;
+    min-width: 0;
+  }
+
+  .card-meta-item svg { flex-shrink: 0; width: 16px; height: 16px; }
+
+  .card-meta-item span {
+    /* Manrope has no italic cut, so this is the browser's slanted version
+       of the upright face. */
+    font-family: 'Manrope', sans-serif;
+    font-style: italic;
+    font-weight: 500;
+    font-size: 16px;
+    /* The slant pushes the top of the last letter past the box, where
+       overflow:hidden clipped it ("Virtual" read as "Virtuai"). */
+    padding-right: 0.25em;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* fitFlyerToPreview() in app.js sets the actual scale — it measures the
+     preview pane, which is the real constraint (viewport minus the sidebar),
+     not the viewport width a breakpoint would see. */
+  .flyer { transform-origin: top left; }
+
+  @media (max-width: 1100px) {
+    .generator-body { grid-template-columns: 1fr; }
+    .preview-area { padding: 24px 16px; }
+  }
+
+  /* ── Flyer page additions (public/courses/flyer.html) ── */
+  .course-list { display: flex; flex-direction: column; gap: 8px; list-style: none; }
+  .course-list li { padding: 10px 12px; border: 1px solid #f0e0ea; border-radius: 8px; background: #fdfbfc; font-size: 12px; line-height: 1.35; }
+  .course-list b { display: block; font-size: 13px; color: var(--ink); }
+  .course-list span { color: #8d6c7f; }
+  .status { font-size: 12px; color: #8d6c7f; line-height: 1.4; }
+  .status.is-error { color: #A81765; font-weight: 700; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  /* The date tile carries the day; the meta row below always shows the times. */
+  .course-card.has-date-tile .card-meta-date { display: flex; }
+  .grid-note { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 22px; font-weight: 700; color: var(--soft); text-align: center; padding: 0 20mm; }
+</style>
+</head>
+<body>
+
+<div class="generator-body">
+
+  <aside class="sidebar">
+    <header class="generator-header">
+      <div><h1>SaIL Course Flyer</h1></div>
+    </header>
+    <div class="sidebar-fields">
+    <h2>Programme</h2>
+
+    <div class="field">
+      <label for="inp-programme-title">Programme Title</label>
+      <input type="text" id="inp-programme-title" value="Upcoming SaIL Courses" autocomplete="off">
+      <span class="hint">Shown in the large diamond, top-left of the flyer.</span>
+    </div>
+
+    <div class="field">
+      <label>Scan to Book</label>
+      <span class="hint">The code opens the GSTT staff course list, so it stays right after the courses on this flyer have passed.</span>
+    </div>
+
+    <div class="field">
+      <div class="field-label-row">
+        <label>Course Description Text Size</label>
+        <div class="text-size-controls" aria-label="Course description text size controls">
+          <button class="text-size-btn" id="desc-size-decrease-btn" type="button" aria-label="Decrease description text size">-</button>
+          <button class="text-size-btn" id="desc-size-increase-btn" type="button" aria-label="Increase description text size">+</button>
+        </div>
+      </div>
+      <span class="hint">Applies to all course descriptions at once.</span>
+    </div>
+
+    <h2 style="margin-top:4px">Courses</h2>
+    <p class="status" id="status" aria-live="polite">Loading courses from Eventbrite...</p>
+    <ul class="course-list" id="course-list"></ul>
+
+    <h2 style="margin-top:4px">Appearance</h2>
+
+    <div class="field">
+      <label>Solid Colour</label>
+      <div class="color-grid" id="color-grid">
+        <button class="bg-thumb color-swatch" data-color="#fce0eb" style="background:#fce0eb" title="Blush"></button>
+        <button class="bg-thumb color-swatch" data-color="#e8d5f5" style="background:#e8d5f5" title="Lavender"></button>
+        <button class="bg-thumb color-swatch" data-color="#c8f0e3" style="background:#c8f0e3" title="Mint"></button>
+        <button class="bg-thumb color-swatch" data-color="#fdd9c0" style="background:#fdd9c0" title="Peach"></button>
+        <button class="bg-thumb color-swatch" data-color="#c5ddf8" style="background:#c5ddf8" title="Sky"></button>
+        <button class="bg-thumb color-swatch" data-color="#fdf0c0" style="background:#fdf0c0" title="Lemon"></button>
+        <button class="bg-thumb color-swatch" data-color="#d0eddb" style="background:#d0eddb" title="Sage"></button>
+        <button class="bg-thumb color-swatch" data-color="#f5f0ff" style="background:#f5f0ff" title="Petal"></button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Background Image</label>
+      <div class="bg-grid" id="bg-grid">
+        <label class="bg-thumb bg-upload-btn" for="inp-bg" title="Upload your own">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="22" height="22"><path d="M12 16V8m0 0-3 3m3-3 3 3"/><rect x="3" y="3" width="18" height="18" rx="2"/></svg>
+        </label>
+        <input type="file" id="inp-bg" accept="image/*" style="display:none">
+      </div>
+      <span class="hint">Select a preset or upload your own image. Applies behind the diamond and cards.</span>
+    </div>
+
+    <div class="btn-row">
+      <span class="hint" id="download-msg" aria-live="polite"></span>
+      <button class="btn btn-primary" id="download-image-btn" type="button" disabled>Download High-Res Image</button>
+      <button class="btn btn-secondary" id="refresh-btn" type="button">Refresh Courses</button>
+    </div>
+    </div>
+  </aside>
+
+  <main class="preview-area">
+    <div class="flyer-scale-wrap">
+    <article class="flyer" id="flyer">
+
+      <div class="bg-layer" id="bg-layer">
+        <img src="" alt="" id="bg-img">
+      </div>
+
+      <div class="diamond-mega"></div>
+
+      <div class="qr-mini is-empty" id="programme-qr">
+        <div class="qr-card">
+          <div class="qr-mini-box"></div>
+          <div class="qr-mini-label">Scan to book</div>
+        </div>
+      </div>
+
+      <div class="programme-title-wrap">
+        <h1 id="out-programme-title"></h1>
+      </div>
+
+      <div class="logo-wrap">
+        <img src="sail-logo-colour.png" alt="Simulation &amp; Interactive Learning — Guy's &amp; St Thomas', London">
+      </div>
+
+      <div class="course-grid" id="course-grid"></div>
+
+    </article>
+    </div>
+  </main>
+
+</div>
+
+<script>
+// The same list and link as the course list page and its signage: the code
+// after # goes to the server in a header, never in the URL.
+const API = window.SUPABASE_URL + "/functions/v1/api/public/courses/upcoming";
+const LINK = (() => { try { return decodeURIComponent(location.hash.slice(1)); } catch { return ""; } })();
+// The staff course list, with this page's link: what the flyer's code opens.
+const BOOK_URL = new URL("./", location.href).href + "#" + LINK;
+const SHOW = 6;
+
+const TITLE_MAX_LINES = 4;
+const MM = 96 / 25.4;
+const CARD_GAP = 6.5 * MM;
+// Cards per row for each course count (FlyerGen Multi's, plus one course).
+// Rows are centred; three and four reshape rather than scale (see layoutCards).
+const CARD_LAYOUTS = {
+  1: { rows: [1] },
+  2: { rows: [2] },
+  3: { rows: [3], tall: 0.8 },
+  4: { rows: [2, 2], wide: true },
+  5: { rows: [3, 2] },
+  6: { rows: [3, 3] }
+};
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const inpProgrammeTitle = $("inp-programme-title");
+const outProgrammeTitle = $("out-programme-title");
+const programmeTitleWrap = document.querySelector(".programme-title-wrap");
+const downloadImageBtn = $("download-image-btn");
+const refreshBtn = $("refresh-btn");
+const descSizeDecreaseBtn = $("desc-size-decrease-btn");
+const descSizeIncreaseBtn = $("desc-size-increase-btn");
+const inpBg = $("inp-bg");
+const bgGrid = $("bg-grid");
+const colorGrid = $("color-grid");
+const bgImage = $("bg-img");
+const bgLayer = $("bg-layer");
+const logoImage = document.querySelector(".logo-wrap img");
+const flyerEl = $("flyer");
+const flyerScaleWrap = document.querySelector(".flyer-scale-wrap");
+const previewArea = document.querySelector(".preview-area");
+const courseGrid = $("course-grid");
+const transparentPixel = "data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=";
+let backgroundLoadToken = 0;
+let descriptionSizeStep = 0;
+let courses = [];
+
+/* ── Courses from Eventbrite ── */
+
+// Eventbrite's local times ("2026-12-14T09:00:00"), read as they are - no
+// time zone shifting.
+const at = s => { const [d, t] = s.split("T"); const [y, m, dd] = d.split("-"); const [h, mi] = t.split(":"); return new Date(y, m - 1, dd, h, mi); };
+const time = d => d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+const shortDay = d => d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+// The times under the card; a course over several days says when it ends.
+const whenLine = c => { const s = at(c.start), e = at(c.end);
+  return s.toDateString() === e.toDateString() ? `${time(s)}–${time(e)}` : `${time(s)} · until ${shortDay(e)}`; };
+// A venue's first part, short enough for the card (as the signage page).
+const shortPlace = c => {
+  if (c.online) return "Online";
+  const v = (c.venue || "Venue to be confirmed").split(",")[0];
+  return /simulation and interactive learning/i.test(v) ? "SaIL Centre" : v;
+};
+
+const CAL_ICON = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#4C6272" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+const PIN_ICON = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#4C6272" stroke-width="2"><path d="M12 21s7-6.5 7-11.5a7 7 0 1 0-14 0C5 14.5 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.3"/></svg>';
+
+function cardHTML(c, i) {
+  const s = at(c.start);
+  return `<div class="course-card has-date-tile" data-course="${i + 1}">
+    <div class="card-diamond"></div>
+    <div class="card-head">
+      <div class="date-tile">
+        <span class="date-tile-day">${s.getDate()}</span>
+        <span class="date-tile-month">${esc(s.toLocaleDateString("en-GB", { month: "short" }))}</span>
+      </div>
+      <h3 class="course-title">${esc(c.name)}</h3>
+    </div>
+    <p class="course-desc${c.summary ? "" : " is-empty"}">${esc(c.summary)}</p>
+    <div class="card-meta">
+      <div class="card-meta-item card-meta-date">${CAL_ICON}<span>${esc(shortDay(s))} · ${esc(whenLine(c))}</span></div>
+      <div class="card-meta-item">${PIN_ICON}<span>${esc(shortPlace(c))}</span></div>
+    </div>
+  </div>`;
+}
+
+function setStatus(text, error) {
+  $("status").textContent = text;
+  $("status").classList.toggle("is-error", !!error);
+}
+
+// The next six that can still be booked (a full course is left out), as on
+// the signage page.
+function show(d) {
+  courses = (d.courses || []).filter(c => !c.sold_out && c.url && c.start && c.end).slice(0, SHOW);
+  if (!courses.length) {
+    courseGrid.innerHTML = `<p class="grid-note">No upcoming courses at the moment.</p>`;
+    $("course-list").innerHTML = "";
+    setStatus("Eventbrite has no upcoming courses with places just now.");
+    downloadImageBtn.disabled = true;
+    return;
+  }
+  courseGrid.innerHTML = courses.map(cardHTML).join("");
+  $("course-list").innerHTML = courses.map(c =>
+    `<li><b>${esc(c.name)}</b><span>${esc(shortDay(at(c.start)))} · ${esc(shortPlace(c))}</span></li>`).join("");
+  const when = d.updated ? new Date(d.updated).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "";
+  setStatus(`The next ${courses.length === 1 ? "course" : courses.length + " courses"} with places, from Eventbrite${when ? " (as of " + when + ")" : ""}.`);
+  layoutCards();
+  courseGrid.querySelectorAll(".course-card").forEach(applyDescriptionClamp);
+  downloadImageBtn.disabled = false;
+}
+
+function load() {
+  refreshBtn.disabled = true;
+  setStatus("Loading courses from Eventbrite...");
+  return fetch(API, { headers: { "X-Link": LINK, apikey: window.SUPABASE_KEY }, referrerPolicy: "no-referrer" })
+    .then(r => r.json().catch(() => ({})).then(d => { if (!r.ok) throw new Error(d.error || "HTTP " + r.status); return d; }))
+    .then(show)
+    .catch(e => {
+      setStatus(navigator.onLine ? e.message : "No network connection.", true);
+      if (!courses.length) courseGrid.innerHTML = `<p class="grid-note">${esc(navigator.onLine ? e.message : "No network connection.")}</p>`;
+    })
+    .finally(() => { refreshBtn.disabled = false; });
+}
+
+/* ── Layout (FlyerGen Multi's) ── */
+
+// Every card starts from its six-card size, so its text never changes size;
+// with fewer courses the block is scaled up as one, gaps included, and centred.
+function layoutCards() {
+  const cards = courseGrid.querySelectorAll(".course-card");
+  if (!cards.length) return;
+  const areaWidth = courseGrid.clientWidth;
+  const areaHeight = courseGrid.clientHeight;
+  const layout = CARD_LAYOUTS[cards.length];
+  const rows = layout.rows;
+  const maxCols = Math.max(...rows);
+  let cardWidth = (areaWidth - 2 * CARD_GAP) / 3;
+  let cardHeight = (areaHeight - CARD_GAP) / 2;
+  if (layout.wide) cardWidth = (areaWidth - (maxCols - 1) * CARD_GAP) / maxCols;
+  if (layout.tall) cardHeight = areaHeight * layout.tall;
+  const blockWidth = maxCols * cardWidth + (maxCols - 1) * CARD_GAP;
+  const blockHeight = rows.length * cardHeight + (rows.length - 1) * CARD_GAP;
+  const scale = Math.min(areaWidth / blockWidth, areaHeight / blockHeight);
+  const top = (areaHeight - blockHeight * scale) / 2;
+
+  let i = 0;
+  rows.forEach((cols, rowIndex) => {
+    const rowWidth = (cols * cardWidth + (cols - 1) * CARD_GAP) * scale;
+    const left = (areaWidth - rowWidth) / 2;
+    for (let col = 0; col < cols; col++) {
+      const card = cards[i++];
+      const x = left + col * (cardWidth + CARD_GAP) * scale;
+      const y = top + rowIndex * (cardHeight + CARD_GAP) * scale;
+      card.style.width = cardWidth + "px";
+      card.style.height = cardHeight + "px";
+      card.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+    }
+  });
+}
+
+// The flyer is a fixed 297 x 210mm block, scaled down to fit the preview pane.
+function fitFlyerToPreview() {
+  const flyerWidth = flyerEl.offsetWidth, flyerHeight = flyerEl.offsetHeight;
+  if (!flyerWidth || !flyerHeight) return;
+  const styles = getComputedStyle(previewArea);
+  const availableWidth = previewArea.clientWidth - parseFloat(styles.paddingLeft) - parseFloat(styles.paddingRight);
+  const availableHeight = innerHeight - parseFloat(styles.paddingTop) - parseFloat(styles.paddingBottom);
+  const scale = Math.min(1, availableWidth / flyerWidth, availableHeight / flyerHeight);
+  flyerEl.style.transform = `scale(${scale})`;
+  flyerScaleWrap.style.width = (flyerWidth * scale) + "px";
+  flyerScaleWrap.style.height = (flyerHeight * scale) + "px";
+}
+
+function updateProgrammeTitle() {
+  outProgrammeTitle.textContent = inpProgrammeTitle.value.trim();
+  outProgrammeTitle.style.fontSize = "42px";
+  outProgrammeTitle.style.overflowWrap = "normal";
+  let size = 42;
+  const maxHeight = programmeTitleWrap.clientHeight;
+  const maxWidth = programmeTitleWrap.clientWidth;
+  const lineHeight = parseFloat(getComputedStyle(outProgrammeTitle).lineHeight) / 42;
+  const overflows = () => Math.round(outProgrammeTitle.scrollHeight / (size * lineHeight)) > TITLE_MAX_LINES
+    || outProgrammeTitle.scrollHeight > maxHeight || outProgrammeTitle.scrollWidth > maxWidth;
+  while (size > 18 && overflows()) { size -= 1; outProgrammeTitle.style.fontSize = size + "px"; }
+  if (overflows()) outProgrammeTitle.style.overflowWrap = "anywhere";
+}
+
+// The description fills what's left between the title and the meta row, cut
+// at a whole line. The box is capped at those lines too: Chrome's line clamp
+// only sets a box's natural height, and the flex stretch made it taller, so
+// part of the next line still showed under the cut (Eventbrite summaries are
+// longer than typed ones).
+function applyDescriptionClamp(card) {
+  const out = card.querySelector(".course-desc");
+  if (!out || out.classList.contains("is-empty")) return;
+  out.style.maxHeight = "";
+  const lineHeight = parseFloat(getComputedStyle(out).lineHeight);
+  if (!lineHeight) return;
+  const lines = Math.max(1, Math.floor(out.clientHeight / lineHeight));
+  out.style.webkitLineClamp = String(lines);
+  out.style.maxHeight = lines * lineHeight + "px";
+}
+
+function applyDescriptionTextSize() {
+  flyerEl.style.setProperty("--course-desc-size", (14 + descriptionSizeStep) + "px");
+  descSizeDecreaseBtn.disabled = descriptionSizeStep <= -4;
+  descSizeIncreaseBtn.disabled = descriptionSizeStep >= 6;
+  courseGrid.querySelectorAll(".course-card").forEach(applyDescriptionClamp);
+}
+function changeDescriptionTextSize(delta) {
+  const next = Math.max(-4, Math.min(6, descriptionSizeStep + delta));
+  if (next !== descriptionSizeStep) { descriptionSizeStep = next; applyDescriptionTextSize(); }
+}
+
+/* ── The booking code ── */
+
+// Crisp SVG squares from the vendored qrcode-generator; the card's padding
+// is the quiet zone.
+function updateQr() {
+  const wrap = $("programme-qr"), box = wrap.querySelector(".qr-mini-box");
+  if (!LINK) { wrap.classList.add("is-empty"); flyerEl.classList.remove("has-qr"); return; }
+  const q = qrcode(0, "M");
+  q.addData(BOOK_URL); q.make();
+  const n = q.getModuleCount();
+  let d = "";
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
+  box.innerHTML = `<svg viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" role="img" aria-label="QR code to book"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#1a0f1f"/></svg>`;
+  wrap.classList.remove("is-empty");
+  flyerEl.classList.add("has-qr");
+}
+
+/* ── Background (FlyerGen Multi's) ── */
+
+function clearAllThumbSelections() {
+  document.querySelectorAll(".bg-thumb").forEach(t => t.classList.remove("selected"));
+}
+// The white logo only reads over a blurred photo; the pale colours get the colour logo.
+function setLogoForBackground(hasPhoto) {
+  logoImage.src = hasPhoto ? "sail-logo-white.png" : "sail-logo-colour.png";
+}
+function hideBackgroundImage() {
+  backgroundLoadToken += 1;
+  bgImage.onload = bgImage.onerror = null;
+  bgImage.src = transparentPixel;
+  bgImage.style.display = "none";
+  setLogoForBackground(false);
+}
+// Drawn into the page as a data URL so the download can read it back.
+function inlineBackgroundImage(imgEl, loadToken) {
+  if (!imgEl.currentSrc || imgEl.currentSrc.startsWith("data:")) return;
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = imgEl.naturalWidth; canvas.height = imgEl.naturalHeight;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.drawImage(imgEl, 0, 0);
+    const dataUrl = canvas.toDataURL("image/jpeg", 0.95);
+    if (loadToken === backgroundLoadToken) imgEl.src = dataUrl;
+  } catch { /* keep the original source */ }
+}
+function showBackgroundImage(src) {
+  const loadToken = ++backgroundLoadToken;
+  bgImage.style.display = "block";
+  setLogoForBackground(true);
+  bgImage.onload = () => inlineBackgroundImage(bgImage, loadToken);
+  bgImage.onerror = () => { if (loadToken === backgroundLoadToken) hideBackgroundImage(); };
+  bgImage.src = src;
+}
+function selectBg(src, thumbEl) {
+  bgLayer.style.background = "";
+  showBackgroundImage(src);
+  clearAllThumbSelections();
+  if (thumbEl) thumbEl.classList.add("selected");
+}
+function selectColor(color, thumbEl) {
+  hideBackgroundImage();
+  bgLayer.style.background = color;
+  clearAllThumbSelections();
+  if (thumbEl) thumbEl.classList.add("selected");
+}
+
+colorGrid.querySelectorAll(".color-swatch[data-color]").forEach(btn =>
+  btn.addEventListener("click", () => selectColor(btn.dataset.color, btn)));
+
+// Preset photos come from the shared SaIL photo library
+// (https://github.com/GSTT-SaIL/Photos), which allows cross-site use.
+const PHOTO_LIBRARY = "https://gstt-sail.github.io/Photos/";
+bgImage.crossOrigin = "anonymous";
+fetch(PHOTO_LIBRARY + "photos.json")
+  .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+  .then(data => data.photos.filter(p => !p.retired).forEach(p => {
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.className = "bg-thumb"; btn.title = p.alt;
+    btn.setAttribute("aria-label", p.alt);
+    btn.style.backgroundImage = `url('${PHOTO_LIBRARY + p.thumb}')`;
+    btn.addEventListener("click", () => selectBg(PHOTO_LIBRARY + p.src, btn));
+    bgGrid.appendChild(btn);
+  }))
+  .catch(() => bgGrid.insertAdjacentHTML("beforebegin",
+    `<span class="hint">Couldn't load the photo library. Check your connection, or upload your own image.</span>`));
+
+inpBg.addEventListener("change", () => {
+  const file = inpBg.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    let thumb = bgGrid.querySelector(".bg-thumb-custom");
+    if (!thumb) {
+      thumb = document.createElement("button");
+      thumb.type = "button"; thumb.className = "bg-thumb bg-thumb-custom";
+      thumb.addEventListener("click", () => selectBg(thumb.dataset.src, thumb));
+      bgGrid.querySelector("label.bg-upload-btn").after(thumb);
+    }
+    thumb.dataset.src = reader.result;
+    thumb.style.backgroundImage = `url(${reader.result})`;
+    selectBg(reader.result, thumb);
+  };
+  reader.readAsDataURL(file);
+});
+
+/* ── Download ── */
+
+const fileName = () => ((inpProgrammeTitle.value.trim() || "Upcoming SaIL Courses").replace(/[<>:"/\\|?*]+/g, " ").trim() || "Upcoming SaIL Courses") + ".jpg";
+
+async function downloadFlyerImage() {
+  const msg = $("download-msg");
+  msg.textContent = ""; msg.classList.remove("is-error");
+  downloadImageBtn.disabled = true;
+  try {
+    if (document.fonts?.ready) await document.fonts.ready;
+    await Promise.all([...flyerEl.querySelectorAll("img")].map(img => img.complete ? null :
+      new Promise(res => { img.addEventListener("load", res, { once: true }); img.addEventListener("error", res, { once: true }); })));
+    // pixelRatio only: html-to-image multiplies canvas sizes by it itself.
+    const canvas = await htmlToImage.toCanvas(flyerEl, {
+      backgroundColor: "#ffffff", pixelRatio: Math.max(devicePixelRatio || 1, 2),
+      imagePlaceholder: transparentPixel, style: { margin: "0", transform: "none" }
+    });
+    // JPEG: the flyer is opaque, and a PNG of a photo background runs to tens of MB.
+    const blob = await new Promise(res => canvas.toBlob(res, "image/jpeg", 0.92));
+    if (!blob) throw new Error("Could not generate the image.");
+    const url = URL.createObjectURL(blob);
+    const a = Object.assign(document.createElement("a"), { href: url, download: fileName() });
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
+  } catch (e) {
+    msg.textContent = "Could not make the flyer image: " + e.message;
+    msg.classList.add("is-error");
+  } finally {
+    downloadImageBtn.disabled = !courses.length;
+  }
+}
+
+// Safari draws html-to-image exports wrongly (FlyerGen's warning, as a note
+// rather than an alert).
+if (/Safari/i.test(navigator.userAgent) && !/Chrome|Chromium|CriOS|Edg|OPR|Android/i.test(navigator.userAgent))
+  $("download-msg").textContent = "Safari may download the flyer wrongly - Chrome or Edge work best.";
+
+inpProgrammeTitle.addEventListener("input", updateProgrammeTitle);
+downloadImageBtn.addEventListener("click", downloadFlyerImage);
+refreshBtn.addEventListener("click", load);
+descSizeDecreaseBtn.addEventListener("click", () => changeDescriptionTextSize(-1));
+descSizeIncreaseBtn.addEventListener("click", () => changeDescriptionTextSize(1));
+addEventListener("resize", fitFlyerToPreview);
+// Webfonts change the title's and descriptions' measured sizes.
+document.fonts?.ready.then(() => { updateProgrammeTitle(); applyDescriptionTextSize(); });
+
+fitFlyerToPreview();
+updateQr();
+updateProgrammeTitle();
+applyDescriptionTextSize();
+hideBackgroundImage();
+load();
+</script>
+</body>
+</html>

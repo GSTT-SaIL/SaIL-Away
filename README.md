@@ -116,8 +116,14 @@ never a copy. Its card is a row in `apps` (Apps page, Edit) pointing at
 tab; add it to
 `tools/seed.mjs` too. (`apps/` is published as a whole by
 `.github/workflows/pages.yml`, so a new app needs nothing added there.)
+**`public/courses/flyer.html#<token>`** (the user's ask, 2026-12-13) is
+SaIL FlyerGen Multi (GSTT-SaIL/SaIL-FlyerGen-Multi) fed by the course list:
+the next six courses with places, read like the signage page, with one
+"Scan to book" code that opens the staff course list with the same link -
+so a printed flyer's code keeps working after its courses have passed, and
+stops when that link is switched off. Give flyers a link of their own.
 Pages that belong to a board feature (`form.html`,
-`availability.html`, `public/courses/` and its 16:9 `signage.html`) aren't apps - though an Apps card
+`availability.html`, `public/courses/`, its 16:9 `signage.html` and its printable `flyer.html`) aren't apps - though an Apps card
 can point at one: SaIL has a **Room availability** card for
 `availability.html?site=sail&source=monday` while it pilots without the
 Timetable (the user's calls, 2026-12-08 and 2026-12-09). `source=monday`
