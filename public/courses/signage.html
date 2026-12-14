@@ -155,24 +155,45 @@ function card(c, i) {
   </article>`;
 }
 
-// The next eight that can still be booked (a full course is left out).
+// The next eight that can still be booked (a full course is left out, and
+// one that has ended - only a kept list, shown offline, has those).
 function show(d) {
-  const next = (d.courses || []).filter(c => !c.sold_out && c.url).slice(0, SHOW);
+  const now = new Date();
+  const next = (d.courses || []).filter(c => !c.sold_out && c.url && at(c.end) > now).slice(0, SHOW);
   VERSION = Math.max(0, ...next.map(c => versionOf(short(c.url))));
   $("out").innerHTML = next.length ? next.map(card).join("") : `<p class="note">No upcoming courses at the moment.</p>`;
 }
+// The last list that came back, kept so a kiosk that starts with no network
+// shows it straight away (2026-12-14). A link that's been switched off
+// clears it.
+const KEPT = "signage-last";
+const kept = () => { try { return JSON.parse(localStorage.getItem(KEPT)); } catch { return null; } };
+let retry = 0;
 function load() {
   fetch(API, { headers: { "X-Link": LINK, apikey: window.SUPABASE_KEY }, referrerPolicy: "no-referrer" })
-    .then(r => r.json().catch(() => ({})).then(d => { if (!r.ok) throw new Error(d.error || "HTTP " + r.status); return d; }))
-    .then(show)
+    .then(r => r.json().catch(() => ({})).then(d => {
+      if (r.status === 404) { try { localStorage.removeItem(KEPT); } catch {} }
+      if (!r.ok) throw Object.assign(new Error(d.error || "HTTP " + r.status), { badLink: r.status === 404 });
+      return d;
+    }))
+    .then(d => { try { localStorage.setItem(KEPT, JSON.stringify(d)); } catch {} show(d); })
     .catch(e => {
-      // A blip keeps the last list; with nothing on screen yet, say why and
-      // try again in a minute rather than waiting the full ten.
-      if ($("out").querySelector(".card")) return;
-      $("out").innerHTML = `<p class="note">${esc(navigator.onLine ? e.message : "Waiting for the network...")}</p>`;
-      setTimeout(load, 60_000);
+      // A blip keeps the last list. With nothing on screen yet, show the
+      // kept one if there is one; either way try again in a minute rather
+      // than waiting the full ten (one retry waiting at a time).
+      if (!$("out").querySelector(".card")) {
+        const k = e.badLink ? null : kept();
+        if (k) show(k);
+        if (!$("out").querySelector(".card"))
+          $("out").innerHTML = `<p class="note">${esc(e.badLink ? e.message : "Waiting for the network...")}</p>`;
+      }
+      if (!retry && !e.badLink) retry = setTimeout(() => { retry = 0; load(); }, 60_000);
     });
 }
+
+// A copy of this page in the browser (signage-sw.js), so it opens even when
+// the kiosk starts with no network.
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("signage-sw.js", { scope: "signage.html" }).catch(() => {});
 
 // Scale the stage to the window, letterboxed. Measured from the page
 // itself (not innerWidth), and checked again every couple of seconds: on

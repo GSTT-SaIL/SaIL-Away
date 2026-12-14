@@ -152,3 +152,33 @@ Monday token, kept 2 minutes. A new year's board needs adding there.
   with optional custom details (bold, bullets), as a PDF. A plain public
   page - no sign-in (the user's call: a public page gains nothing from one). The certificate itself is
   `js/certificate/certpdf.js`, shared with the Tickets Certificates pop-up.
+
+### Kiosk screens (Raspberry Pi)
+
+The 16:9 pages (`public/courses/signage.html`, `public/sherman/`) run on
+Raspberry Pis with **FullPageOS 0.14.0** (bookworm, armhf - one image for
+every Pi, Zero 2 W included; a plain Zero W is too slow for Chromium). Flash
+it with Raspberry Pi Imager, then edit three files on the card's boot
+partition from any computer, keeping each original as `<file>.old`:
+
+- **`fullpageos.txt`** - the page to show, with a course-list link's code
+  after the `#`. Give each screen its own row in `pub_courses_links`
+  (labelled with the screen) so one can be switched off alone. Options go
+  before the `#`: `?still` stops the cards floating (use it on a Zero),
+  `?debug` shows the window and screen sizes the browser reports.
+- **`wifi.nmconnection`** - uncomment it, set `ssid` and `psk`, and add
+  `autoconnect-retries=0` under `[connection]` and `powersave=2` under
+  `[wifi]`. Without those the Wi-Fi dropped after about an hour and never
+  came back (2026-12-10). A Zero 2 W only sees 2.4 GHz networks.
+- **`cmdline.txt`** - append `video=HDMI-A-1:1920x1080@60` (and
+  `video=HDMI-A-2:...` on a Pi with two ports) to the one line. The KMS
+  driver ignores `config.txt`'s HDMI settings, and a TV that offers 4K
+  otherwise leaves the page small in the middle.
+
+The pages do the rest: they keep the last list through a network drop,
+reload at 3am only if the site answers, and use UK time whatever the Pi's
+clock zone. The course signage also opens with no network at all, once it
+has been shown online once: `public/courses/signage-sw.js` keeps a copy of
+the page and its photos in the browser (FullPageOS keeps Chromium's profile
+across restarts), and the page keeps its last list in localStorage. Never
+put a link's code in this repo.
