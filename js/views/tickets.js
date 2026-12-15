@@ -256,7 +256,9 @@ async function emailAttendees(ev, list, btn){
   const emails = mailEmails(list);
   if(!emails.length) return;
   const href = mailLink(ev, list);
-  if(href.length <= MAILTO_MAX){ location.href = href; return; }
+  // A new tab, so a webmail handler (the user's set-up) doesn't take over
+  // this page.
+  if(href.length <= MAILTO_MAX){ window.open(href, "_blank", "noopener"); return; }
   try{ await navigator.clipboard.writeText(emails.join("; ")); btn.textContent = `Copied ${emails.length} addresses`; }
   catch{ btn.textContent = "Couldn't copy"; }
   setTimeout(()=>{ btn.textContent = "Copy addresses"; }, 2500);
