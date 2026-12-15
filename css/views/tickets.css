@@ -107,3 +107,4 @@
 /* Attendees tab: the count, and Download CSV on the right (2026-12-10). */
 #backdrop .tkbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px}
 #backdrop .tkbar .tksum{margin:0}
+#backdrop .tkbar .tkbtns{display:flex;gap:8px;flex-wrap:wrap}

@@ -195,21 +195,26 @@ async function loadLinks(ev){
 
 async function loadAttendees(ev, body, isCurrent){
   const gen = TK.gen;
-  body.onclick = e => { if(e.target.closest("[data-tk-csv]")) downloadAttendees(ev, TK.attendees.get(ev.id) || []); };
-  if(TK.attendees.has(ev.id)){ body.innerHTML = attendeesHTML(TK.attendees.get(ev.id)); return; }
+  body.onclick = e => {
+    const list = TK.attendees.get(ev.id) || [];
+    if(e.target.closest("[data-tk-csv]")) downloadAttendees(ev, list);
+    const m = e.target.closest("[data-tk-mail]");
+    if(m) emailAttendees(ev, list, m);
+  };
+  if(TK.attendees.has(ev.id)){ body.innerHTML = attendeesHTML(ev, TK.attendees.get(ev.id)); return; }
   body.innerHTML = `<p class="tknote loading" role="status"><span class="spinner"></span>Loading attendees from Eventbrite&hellip;</p>`;
   try{
     const res = await pb.send(`/api/eventbrite/events/${encodeURIComponent(ev.id)}/attendees`, { query: { site: siteId() } });
     if(gen !== TK.gen) return;
     TK.attendees.set(ev.id, res.attendees || []);
-    if(isCurrent()) body.innerHTML = attendeesHTML(res.attendees || []);
+    if(isCurrent()) body.innerHTML = attendeesHTML(ev, res.attendees || []);
   }catch(err){
     if(gen !== TK.gen || !isCurrent()) return;
     body.innerHTML = `<p class="tknote">Could not load attendees (${esc(tkErr(err))}).</p>`;
   }
 }
 
-function attendeesHTML(list){
+function attendeesHTML(ev, list){
   // Grouped by the ticket each person bought, then by name (the user's
   // call, 2026-12-04: the Ticket column always shows).
   const byText = (x, y) => (x||"").localeCompare(y||"", "en-GB", { sensitivity:"base" });
@@ -219,7 +224,10 @@ function attendeesHTML(list){
   const inCount = live.filter(a=>a.checkedIn).length;
 
   return `<div class="tkbar"><p class="tksum">${live.length} signed up${inCount ? ` · ${inCount} checked in` : ""}</p>
-      <button type="button" class="sbtn sm" data-tk-csv>Download CSV</button></div>
+      <div class="tkbtns">
+        ${mailEmails(list).length ? `<button type="button" class="sbtn sm" data-tk-mail>${
+          mailLink(ev, list).length > MAILTO_MAX ? "Copy addresses" : "Email attendees"}</button>` : ""}
+        <button type="button" class="sbtn sm" data-tk-csv>Download CSV</button></div></div>
     <table class="tkatt">
       <thead><tr><th>Ticket</th><th>Name</th><th>Email</th><th>Status</th></tr></thead>
       <tbody>${live.map(a=>`<tr>
@@ -229,6 +237,29 @@ function attendeesHTML(list){
         <td>${a.checkedIn ? `<span class="in">Checked in</span>` : esc(a.status||"—")}</td>
       </tr>`).join("")}</tbody>
     </table>`;
+}
+
+// A new email in the user's mail app: everyone still booked on in BCC (so
+// they can't see each other's addresses), subject "Message regarding -
+// <course> - <date>", body left for the user to write. Classic Outlook cuts
+// mailto links off at around 2,000 characters without saying so, so past
+// that the button copies the addresses instead (the user's call,
+// 2026-12-15), ready to paste into BCC.
+const MAILTO_MAX = 2000;
+const mailEmails = list => [...new Set(list.filter(a=>!a.cancelled && a.email).map(a=>a.email.trim()))];
+function mailLink(ev, list){
+  const day = ev.start ? tkDayKey(ev.start) : "";
+  const subject = `Message regarding - ${ev.name || "Course"}${day ? " - " + longDate(parseISO(day)) : ""}`;
+  return `mailto:?bcc=${mailEmails(list).map(encodeURIComponent).join(",")}&subject=${encodeURIComponent(subject)}`;
+}
+async function emailAttendees(ev, list, btn){
+  const emails = mailEmails(list);
+  if(!emails.length) return;
+  const href = mailLink(ev, list);
+  if(href.length <= MAILTO_MAX){ location.href = href; return; }
+  try{ await navigator.clipboard.writeText(emails.join("; ")); btn.textContent = `Copied ${emails.length} addresses`; }
+  catch{ btn.textContent = "Couldn't copy"; }
+  setTimeout(()=>{ btn.textContent = "Copy addresses"; }, 2500);
 }
 
 // Everything Eventbrite has on each attendee (the server's `fields`), one
