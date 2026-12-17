@@ -244,13 +244,16 @@ function attendeesHTML(ev, list){
 // <course> - <date>", body left for the user to write. Classic Outlook cuts
 // mailto links off at around 2,000 characters without saying so, so past
 // that the button copies the addresses instead (the user's call,
-// 2026-12-15), ready to paste into BCC.
+// 2026-12-15), ready to paste into BCC. The addresses are separated by
+// semicolons, not the standard commas: Outlook reads a comma-separated
+// list as one long address (2026-12-17), and Outlook on the web and Gmail
+// take semicolons too.
 const MAILTO_MAX = 2000;
 const mailEmails = list => [...new Set(list.filter(a=>!a.cancelled && a.email).map(a=>a.email.trim()))];
 function mailLink(ev, list){
   const day = ev.start ? tkDayKey(ev.start) : "";
   const subject = `Message regarding - ${ev.name || "Course"}${day ? " - " + longDate(parseISO(day)) : ""}`;
-  return `mailto:?bcc=${mailEmails(list).map(encodeURIComponent).join(",")}&subject=${encodeURIComponent(subject)}`;
+  return `mailto:?bcc=${mailEmails(list).map(encodeURIComponent).join(";")}&subject=${encodeURIComponent(subject)}`;
 }
 async function emailAttendees(ev, list, btn){
   const emails = mailEmails(list);
