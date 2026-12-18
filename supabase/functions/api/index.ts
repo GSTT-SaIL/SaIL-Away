@@ -746,8 +746,9 @@ async function availability(url: URL) {
    cost Monday calls. Remove with the migration's columns when done. */
 const MONDAY = "https://api.monday.com/v2";
 // The rooms the page shows, of the board's SaIL Rooms (the user's call,
-// 2026-12-09); the rest are left out entirely.
-const MONDAY_ROOMS = ["Ward", "HF", "Sherman HF", "Sherman Studio", "Seminar"];
+// 2026-12-09), top to bottom in this order (2026-12-10); the rest are left
+// out entirely.
+const MONDAY_ROOMS = ["HF", "Seminar", "Ward", "Sherman HF", "Sherman Studio"];
 const MONDAY_TTL = 5 * 60_000;
 async function monday(token: string, query: string, variables: Record<string, unknown> = {}) {
   const res = await fetch(MONDAY, { method: "POST", signal: AbortSignal.timeout(20_000),
@@ -829,6 +830,7 @@ async function availabilityMonday(url: URL) {
         }
       }
     }
+    rooms.sort((a, b) => MONDAY_ROOMS.indexOf(a) - MONDAY_ROOMS.indexOf(b));
     const data = { site: { name: site.name, full_name: site.full_name, colour: site.colour, logo: site.logo }, rooms, busy };
     await db.from("cache").upsert({ key, value: data, expires: new Date(Date.now() + MONDAY_TTL).toISOString() });
     return json(200, data);
